@@ -2,6 +2,11 @@ package briscola.model;
 
 import java.io.Serializable;
 
+/**
+ * Rappresenta il profilo di un utente con le relative statistiche di gioco
+ * (partite vinte e perse) e il percorso dell'immagine avatar.
+ * Implementa {@link Serializable} per consentire il salvataggio persistente su file.
+ */
 public class Profilo implements Serializable {
 	
 	// Identificatore per la serializzazione
@@ -10,38 +15,76 @@ public class Profilo implements Serializable {
 	private String nickname;
 	private int partiteVinte;
 	private int partitePerse;
+	private int partitePari;
 	private String avatarPath;
 	
+	/**
+	 * Costruisce un nuovo profilo utente con nickname e avatar specificati
+	 * @param nickname il nome identificativo dell'utente
+	 * @param avatarPath il percorso dell'immagine dell'avatar
+	 */
 	public Profilo(String nickname, String avatarPath) {
 		
 		this.nickname=nickname;
 		this.setAvatarPath(avatarPath);
 	}
 	
+	/**
+	 * Costruisce un nuovo profilo utente con il nickname specificato
+	 * e l'immagine avatar predefinita.
+	 * @param nickname
+	 */
 	public Profilo(String nickname) {
 		this(nickname,"/images/avatars/default.png");
 	}
 	
+	/**
+	 * Restituisce il nickname dell'utente
+	 * @return il nickname associato al profilo
+	 */
 	public String getNickname() {
 		return nickname;
 	}
 	
+	/**
+	 * Imposta un nuovo nickname per l'utente.
+	 * 
+	 * @param nickName il nuovo nickname da assegnare
+	 */
 	public void setNickname(String nickName) {
 		this.nickname=nickName;
 	}
-
+	
+	/**
+	 * Restituisce il numero totale di partite vinte.
+	 * 
+	 * @return il conteggio delle vittorie
+	 */
 	public int getPartiteVinte() {
 		return partiteVinte;
 	}
-
+	/**
+	 * Restituisce il numero totale di partite perse.
+	 * 
+	 * @return il conteggio delle sconfitte
+	 */
 	public int getPartitePerse() {
 		return partitePerse;
 	}
-	
+	/**
+	 * Restituisce il numero totale di partite giocate
+	 * 
+	 * @return il totale delle partite giocate
+	 */
 	public int getPartiteGiocate() {
-		return partiteVinte+partitePerse;
+		return partiteVinte+partitePerse+partitePari;
 	}
 	
+	/**
+	 * Calcola e formatta la percentuale di vittorie sul totale delle partite giocate.
+	 *
+	 * @return una stringa formattata con un decimale (es. {@code "50.0%"}), oppure {@code "0%"} se non sono state giocate partite
+	 */
 	public String getPercentualeVittorie() {
 	    int giocate = getPartiteGiocate();
 	    
@@ -57,18 +100,38 @@ public class Profilo implements Serializable {
 	    return String.format("%.1f%%", percentuale);
 	}
 	
+	/**
+	 * Incrementa di uno il contatore delle partite vinte.
+	 */
 	public void registraVittoria() {
 		partiteVinte++;
 	}
 	
+	/**
+	 * Incrementa di uno il contatore delle partite perse.
+	 */
 	public void registraSconfitta() {
 		partitePerse++;
 	}
-
+	
+	public void registraParita() {
+		partitePari++;
+	}
+	
+	/**
+	 * Restituisce il percorso dell'immagine avatar associata al profilo.
+	 * 
+	 * @return il percorso della risorsa immagine dell'avatar
+	 */
 	public String getAvatarPath() {
 		return avatarPath;
 	}
-
+	
+	/**
+	 * Imposta il percorso dell'immagine avatar per il profilo.
+	 * 
+	 * @param avatarPath il nuovo percorso della risorsa immagine
+	 */
 	public void setAvatarPath(String avatarPath) {
 		this.avatarPath = avatarPath;
 	}

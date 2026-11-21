@@ -4,6 +4,7 @@ import java.awt.*;
 import java.util.Observer;
 
 import javax.swing.*;
+import javax.swing.border.*;
 
 @SuppressWarnings("deprecation")
 public abstract class Pannello extends JPanel implements Observer { // integrare questa classe per renderla la "fabbrica" dei pannelli per mantenere stesso stile
@@ -20,6 +21,12 @@ public abstract class Pannello extends JPanel implements Observer { // integrare
 		
 	}
 	
+	public Pannello( String pathSfondo) {
+		
+		setImage(pathSfondo);
+		
+	}
+	
 	public void setImage(String percorsoImage) {
 		
 		try {
@@ -30,8 +37,6 @@ public abstract class Pannello extends JPanel implements Observer { // integrare
 			System.err.println("Impossibile caricare l'immagine di sfondo: " + percorsoImage);
 			this.backgroundImage = null;
 		}
-		
-		
 		
 	}
 
@@ -46,6 +51,35 @@ public abstract class Pannello extends JPanel implements Observer { // integrare
         return b;
     }
 	
+	/**
+	 * Crea un bordo composto con angoli arrotondati, titolo formattato e spaziatura interna,
+	 * utile per uniformare lo stile dei riquadri nelle sottoclassi.
+	 * 
+	 * @param titolo il testo da visualizzare nell'intestazione del bordo
+	 * @return il {@link Border} composto pronto per essere applicato a un componente
+	 */
+	protected Border creaBordoSezione(String titolo) {
+		return creaBordoSezione(titolo, 18, 15, 20);
+	}
+	
+	
+	protected Border creaBordoSezione(String titolo, int fontSize, int padV, int padH) {
+		Border linea = BorderFactory.createLineBorder(new Color(160, 175, 190), 2, true);
+
+		TitledBorder bordoTitolo = BorderFactory.createTitledBorder(
+				linea,
+				" " + titolo + " ",
+				TitledBorder.LEFT,
+				TitledBorder.TOP,
+				new Font("Arial", Font.BOLD, 18),
+				new Color(35, 55, 75)
+		);
+
+		Border padding = BorderFactory.createEmptyBorder(15, 20, 15, 20);
+
+		return BorderFactory.createCompoundBorder(bordoTitolo, padding);
+	}
+	
 	
 	@Override
 	protected void paintComponent(Graphics g) { 
@@ -55,11 +89,6 @@ public abstract class Pannello extends JPanel implements Observer { // integrare
 			// Disegna l'immagine ridimensionandola dinamicamente in base alla dimensione del pannello
 			g.drawImage(backgroundImage, 0, 0, getWidth(), getHeight(), this);
 		}
-		
-		// Sfondo linee oblique verdi
-		//int d = 5; g.setColor(Color.decode("#b2f2bb"));
-		//for (int x = 0; x <= getWidth() + getHeight(); x += d)
-		//g.drawLine(x, 0, 0, x);
 		
 	}
 	

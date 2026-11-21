@@ -255,12 +255,18 @@ public class Partita extends Observable {
 	 * @return la {@link Squadra} che ha ottenuto il punteggio più alto
 	 */
 	public Squadra getVincitoreFinale() {
-			
-			//vincitoreFinale= giocatori.stream().max(Comparator.comparing(Giocatore::calcolaPunteggio)).orElse(null);
-			
-			squadraVincente= squadre.stream().max(Comparator.comparing(Squadra::getPuntggioSquadra)).orElse(null);
-			
-			return squadraVincente;		
+	    if (squadre == null || squadre.size() < 2) return null;
+
+	    int puntiNoi = squadre.get(0).getPuntggioSquadra();
+	    int puntiAvversari = squadre.get(1).getPuntggioSquadra();
+
+	    if (puntiNoi == puntiAvversari) {
+	        squadraVincente = null; // Pareggio
+	    } else {
+	        squadraVincente = (puntiNoi > puntiAvversari) ? squadre.get(0) : squadre.get(1);
+	    }
+
+	    return squadraVincente;
 	}
 		
 	/**
@@ -391,9 +397,15 @@ public class Partita extends Observable {
 		
 		if (profilo == null || squadre.isEmpty()) return;
 		
-		if (squadre.get(0).equals(getVincitoreFinale())) {
+		Squadra vincitore = getVincitoreFinale();
+		
+		if(vincitore==null) {
+			
+			profilo.registraParita();
+		} else if (squadre.get(0).equals(vincitore)) {
 			
 			profilo.registraVittoria();	
+			
 		} else {
 		
 			profilo.registraSconfitta();
@@ -442,6 +454,20 @@ public class Partita extends Observable {
 
 	    return squadre.stream()
 	            .anyMatch(s -> s.contieneGiocatore(uno) && s.contieneGiocatore(due));
+	}
+	
+	/**
+	 * Individua l'indice (0-3) del giocatore che ha vinto la mano corrente sul tavolo.
+	 * 
+	 * @return l'indice nella lista giocatori del vincitore della mano, oppure -1 se il tavolo non è completo
+	 */
+	public int getIdVincitoreMano() {
+	    if (tavolo.size() < 4) {
+	        return -1;
+	    }
+	    Carta cartaVincente = RegoleBriscola.determinaVincente(tavolo, briscola);
+	    Giocatore giocatoreVincente = giocate.get(cartaVincente);
+	    return giocatori.indexOf(giocatoreVincente);
 	}
 	
 

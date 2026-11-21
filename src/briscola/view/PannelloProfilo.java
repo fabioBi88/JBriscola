@@ -9,7 +9,7 @@ import briscola.model.Partita;
 import briscola.model.Profilo;
 
 @SuppressWarnings("deprecation")
-public class PannelloProfilo extends JPanel implements Observer {
+public class PannelloProfilo extends Pannello implements Observer {
 
     private JTextField txtNickname;
     private JLabel lblAvatarPreview;
@@ -35,6 +35,7 @@ public class PannelloProfilo extends JPanel implements Observer {
     private int indiceAvatarCorrente = 0;
 
     public PannelloProfilo() {
+    		super("/images/sfondoProfilo.png");
         setLayout(new BorderLayout(15, 15));
         setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
 
@@ -43,14 +44,16 @@ public class PannelloProfilo extends JPanel implements Observer {
         add(lblTitolo, BorderLayout.NORTH);
 
         JPanel pannelloCentrale = new JPanel(new GridLayout(1, 2, 20, 0));
+        pannelloCentrale.setOpaque(false);
         pannelloCentrale.add(creaSezioneModifica());
         pannelloCentrale.add(creaSezioneStatistiche());
         add(pannelloCentrale, BorderLayout.CENTER);
 
         JPanel pannelloSotto = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 10));
-        btnSalva = new JButton("Salva Modifiche");
-        btnReset = new JButton("Resetta Profilo");
-        btnTornaMenu = new JButton("Torna al Menu");
+        pannelloSotto.setOpaque(false);
+        btnSalva = super.creaBottoneStilizzato("Salva Modifiche");
+        btnReset = super.creaBottoneStilizzato("Resetta Profilo");
+        btnTornaMenu = super.creaBottoneStilizzato("Torna al Menu");
         
         pannelloSotto.add(btnSalva);
         pannelloSotto.add(btnReset);
@@ -63,27 +66,40 @@ public class PannelloProfilo extends JPanel implements Observer {
 
     private JPanel creaSezioneModifica() {
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBorder(BorderFactory.createTitledBorder("Dati Personali"));
+        panel.setBackground(Color.WHITE);
+        panel.setBorder(creaBordoSezione("Dati Personali"));
+        
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.insets = new Insets(12, 10, 12, 10);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
+        Font fontEtichette = new Font("Arial", Font.BOLD, 17);
+
         gbc.gridx = 0; gbc.gridy = 0;
-        panel.add(new JLabel("Nickname:"), gbc);
+        JLabel lblNick = new JLabel("Nickname:");
+        lblNick.setFont(fontEtichette);
+        panel.add(lblNick, gbc);
 
         txtNickname = new JTextField(12);
+        txtNickname.setFont(new Font("Arial", Font.PLAIN, 17));
         gbc.gridx = 1; gbc.gridy = 0;
         panel.add(txtNickname, gbc);
 
         gbc.gridx = 0; gbc.gridy = 1;
-        panel.add(new JLabel("Avatar:"), gbc);
+        JLabel lblAv = new JLabel("Avatar:");
+        lblAv.setFont(fontEtichette);
+        panel.add(lblAv, gbc);
 
-        JPanel avatarBox = new JPanel(new FlowLayout(FlowLayout.CENTER, 5, 0));
+        JPanel avatarBox = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        avatarBox.setOpaque(false); // Evita il riquadro grigio dietro alle frecce
         btnAvatarPrec = new JButton("<");
         btnAvatarSucc = new JButton(">");
+        btnAvatarPrec.setFont(new Font("Arial", Font.BOLD, 16));
+        btnAvatarSucc.setFont(new Font("Arial", Font.BOLD, 16));
+        
         lblAvatarPreview = new JLabel();
-        lblAvatarPreview.setPreferredSize(new Dimension(70, 70));
-        lblAvatarPreview.setBorder(BorderFactory.createLineBorder(Color.GRAY));
+        lblAvatarPreview.setPreferredSize(new Dimension(85, 85));
+        lblAvatarPreview.setBorder(BorderFactory.createLineBorder(new Color(160, 175, 190), 2));
 
         avatarBox.add(btnAvatarPrec);
         avatarBox.add(lblAvatarPreview);
@@ -97,27 +113,46 @@ public class PannelloProfilo extends JPanel implements Observer {
     }
 
     private JPanel creaSezioneStatistiche() {
-        JPanel panel = new JPanel(new GridLayout(4, 2, 10, 15));
-        panel.setBorder(BorderFactory.createTitledBorder("Statistiche"));
+        JPanel panel = new JPanel(new GridLayout(4, 2, 10, 18));
+        panel.setBackground(Color.WHITE); // Sfondo scheda bianco pulito
+        panel.setBorder(creaBordoSezione("Statistiche"));
 
-        panel.add(new JLabel("Partite Vinte:"));
-        lblPartiteVinte = new JLabel("0");
-        lblPartiteVinte.setFont(new Font("Arial", Font.BOLD, 14));
+        Font fontEtichette = new Font("Arial", Font.PLAIN, 17);
+        Font fontValori = new Font("Arial", Font.BOLD, 19);
+
+        JLabel lbl1 = new JLabel("Partite Vinte:");
+        lbl1.setFont(fontEtichette);
+        panel.add(lbl1);
+
+        lblPartiteVinte = new JLabel("0", SwingConstants.RIGHT);
+        lblPartiteVinte.setFont(fontValori);
+        lblPartiteVinte.setForeground(new Color(34, 139, 34)); // Verde per le vittorie
         panel.add(lblPartiteVinte);
 
-        panel.add(new JLabel("Partite Perse:"));
-        lblPartitePerse = new JLabel("0");
-        lblPartitePerse.setFont(new Font("Arial", Font.BOLD, 14));
+        JLabel lbl2 = new JLabel("Partite Perse:");
+        lbl2.setFont(fontEtichette);
+        panel.add(lbl2);
+
+        lblPartitePerse = new JLabel("0", SwingConstants.RIGHT);
+        lblPartitePerse.setFont(fontValori);
+        lblPartitePerse.setForeground(new Color(180, 40, 40)); // Rosso per le sconfitte
         panel.add(lblPartitePerse);
-        
-        panel.add(new JLabel("Partite Giocate:"));
-        lblPartiteGiocate = new JLabel("0");
-        lblPartiteGiocate.setFont(new Font("Arial", Font.BOLD, 14));
+
+        JLabel lbl3 = new JLabel("Partite Giocate:");
+        lbl3.setFont(fontEtichette);
+        panel.add(lbl3);
+
+        lblPartiteGiocate = new JLabel("0", SwingConstants.RIGHT);
+        lblPartiteGiocate.setFont(fontValori);
         panel.add(lblPartiteGiocate);
 
-        panel.add(new JLabel("% Vittorie:"));
-        lblPercentualeVittorie = new JLabel("0%");
-        lblPercentualeVittorie.setFont(new Font("Arial", Font.BOLD, 14));
+        JLabel lbl4 = new JLabel("% Vittorie:");
+        lbl4.setFont(fontEtichette);
+        panel.add(lbl4);
+
+        lblPercentualeVittorie = new JLabel("0%", SwingConstants.RIGHT);
+        lblPercentualeVittorie.setFont(fontValori);
+        lblPercentualeVittorie.setForeground(new Color(35, 55, 75));
         panel.add(lblPercentualeVittorie);
 
         return panel;

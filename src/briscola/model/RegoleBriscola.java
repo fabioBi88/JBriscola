@@ -3,9 +3,22 @@ package briscola.model;
 import java.util.Comparator;
 import java.util.List;
 
+/**
+ * Classe di utilità che incapsula le regole di presa del gioco della Briscola.
+ * Fornisce metodi statici per determinare la carta vincente in una mano
+ * senza mantenere alcuno stato interno.
+ */
 public class RegoleBriscola {
 	
-	
+	/**
+	 * Determina la carta vincente tra quelle giocate sul tavolo nella mano corrente,
+	 * tenendo conto del seme di briscola e del seme dominante della mano.
+	 * 
+	 * @param carteGiocate la lista delle {@link Carta} presenti sul tavolo in ordine di giocata
+	 * @param briscola la {@link Carta} che definisce il seme di briscola della partita
+	 * @return la {@link Carta} che si aggiudica la mano
+	 * @throws IllegalArgumentException se la lista delle carte giocate è {@code null} o vuota
+	 */
 	public static Carta determinaVincente(List<Carta> carteGiocate, Carta briscola) {
 		
 		if(carteGiocate==null || carteGiocate.isEmpty()) throw new IllegalArgumentException("Il tavolo non puo' essere vuoto");

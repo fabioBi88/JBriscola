@@ -126,7 +126,8 @@ public class JBriscola {
         	// Se si pricedi al reset e torna al menu
         	if(scelta==JOptionPane.YES_NO_OPTION) {
         		
-        		// Ferma eventuali timer in corso!
+        		// Ferma eventuali timer e animazioni in corso!
+        		    this.view.getPannelloGioco().fermaAnimazioni();
                 if (timerPulizia != null && timerPulizia.isRunning()) timerPulizia.stop();
                 if (timerBot != null && timerBot.isRunning()) timerBot.stop();
                 
@@ -141,44 +142,30 @@ public class JBriscola {
         for (int i = 0; i < 3; i++) {
             final int indiceCarta = i;
             addCartaClickListener(indiceCarta, e -> {
-                if (this.model.isTurnoUmano() && indiceCarta < this.model.getManoUmano().size()) {
-                    
-                    Carta cartaGiocata = this.model.getManoUmano().get(indiceCarta);
-                    int slotTavolo = this.model.getTavolo().size();
-                    
-                    AudioManager.getInstance().play("/audio/placeCard.wav");
+                boolean animazioneInCorso = this.view.getRootPane() != null 
+                        && this.view.getRootPane().getGlassPane().isVisible();
 
-                    // Il controller chiede alla View solo di ANIMARE la giocata
-                    this.view.getPannelloGioco().animaGiocata(0, indiceCarta, cartaGiocata.toString(), slotTavolo, () -> {
-                        // Callback: aggiorna il Model solo quando l'animazione è finita
-                        this.model.giocaCarta(model.getGiocatori().get(0), cartaGiocata);
-                        gestisciAvanzamentoTurno();
-                    });
+                if (!this.model.isTurnoUmano() 
+                        || animazioneInCorso 
+                        || this.model.getTavolo().size() >= 4 
+                        || indiceCarta >= this.model.getManoUmano().size()) {
+                    return;
                 }
-            });
-        }
-        		
-    
-     /**
-      * no animazione
-      
-     // --- 2. AZIONI BOTTONI CARTE (SUD) ---
-        // Colleghiamo ciascuno dei 3 bottoni delle carte
-        for (int i = 0; i < 3; i++) {
-            final int indiceCarta = i; // Variabile final per la lambda
-            this.view.getPannelloGioco().addCartaClickListener(indiceCarta, e -> {
-                // Esegue la giocata dell'umano solo se è il suo turno
-                if (this.model.isTurnoUmano() && indiceCarta < this.model.getManoUmano().size()) {
-                	
-                	AudioManager.getInstance().play("/audio/placeCard.wav");
-                    
-                	this.model.giocaCarta(model.getGiocatori().get(0), model.getManoUmano().get(indiceCarta));
-                    //AudioManager.getInstance().play("/audio/placeCard.wav");
+
+                Carta cartaGiocata = this.model.getManoUmano().get(indiceCarta);
+                int slotTavolo = this.model.getTavolo().size();
+
+                AudioManager.getInstance().play("/audio/placeCard.wav");
+
+                // Il controller chiede alla View solo di ANIMARE la giocata
+                this.view.getPannelloGioco().animaGiocata(0, indiceCarta, cartaGiocata.toString(), slotTavolo, () -> {
+                    // Callback: aggiorna il Model solo quando l'animazione è finita
+                    if (this.model.getGiocatori().isEmpty()) return;
+                    this.model.giocaCarta(model.getGiocatori().get(0), cartaGiocata);
                     gestisciAvanzamentoTurno();
-                }
+                });
             });
         }
-      */  
         
     }
     
@@ -199,37 +186,54 @@ public class JBriscola {
     }
     
     public void gestisciAvanzamentoTurno() {
-        // CASO 1: Tutte e 4 le carte sono sul tavolo (Mano completata)
-        if (this.model.getTavolo().size() == 4) {
-            // Pausa di 2 secondi per far vedere le carte sul tavolo prima di pulire
-            timerPulizia = new Timer(1500, e -> {
-            	if (this.model.getGiocatori().isEmpty()) return; // non parte se la partita è stata "svuotata" per evitare crash
-            	
-            	AudioManager.getInstance().play("/audio/sweepTable.wav");
-                
-            	this.model.risolviMano(); // Pulisce il tavolo, assegna punti e cambia stato in FINE_MANO
-                
-                // Se dopo la pulizia tocca a un bot iniziare la mano successiva, avvia il bot
-            	if (this.model.isFinita()) {
-                    // Aspetta 600ms prima di mostrare il Pop-Up!
-                    // Questo evita che JOptionPane blocchi il thread prima di sentire l'audio e vedere il tavolo pulito.
-                    Timer timerFinePartita = new Timer(600, ev -> {
-                        view.getPannelloGioco().mostraPopupFinePartita(); 
-                     // Resetta il Model e torna al Menu
-                        this.model.resetPartita();
-                        this.view.mostraSchermata(Pannello.TipoPannello.MENU.name());
-                    });
-                    timerFinePartita.setRepeats(false);
-                    timerFinePartita.start();
-             } 
-             else if (!this.model.isTurnoUmano()) {
-                    // Se la partita continua e tocca a un bot, prosegui
-                    gestisciAvanzamentoTurno();
-             }
-            });
-            timerPulizia.setRepeats(false);
-            timerPulizia.start();
-        } 
+    	// CASO 1: Tutte e 4 le carte sono sul tavolo (Mano completata)
+    	if (this.model.getTavolo().size() == 4) {
+    	    timerPulizia = new Timer(1500, e -> {
+    	        if (this.model.getGiocatori().isEmpty()) return;
+
+    	        AudioManager.getInstance().play("/audio/sweepTable.wav");
+
+    	        boolean ciSonoCarteDaPescare = !this.model.getMazzo().isEmpty();
+    	        int idVincitore = this.model.getIdVincitoreMano();
+
+    	        // 1. Anima le 4 carte del tavolo verso il mazzetto del vincitore
+    	        this.view.getPannelloGioco().animaManoVinta(idVincitore, () -> {
+    	            if (this.model.getGiocatori().isEmpty()) return;
+
+    	            if (ciSonoCarteDaPescare) {
+    	                this.view.getPannelloGioco().setNascondiTerzaCarta(true);
+    	            }
+
+    	            // 2. Aggiorna i punti nel Model e fa apparire il mazzetto aggiornato
+    	            this.model.risolviMano();
+
+    	            Runnable proseguiTurno = () -> {
+    	                if (this.model.getGiocatori().isEmpty()) return;
+
+    	                if (this.model.isFinita()) {
+    	                    Timer timerFinePartita = new Timer(600, ev -> {
+    	                        view.getPannelloGioco().mostraPopupFinePartita();
+    	                        this.model.resetPartita();
+    	                        this.view.mostraSchermata(Pannello.TipoPannello.MENU.name());
+    	                    });
+    	                    timerFinePartita.setRepeats(false);
+    	                    timerFinePartita.start();
+    	                } else if (!this.model.isTurnoUmano()) {
+    	                    gestisciAvanzamentoTurno();
+    	                }
+    	            };
+
+    	            // 3. Se il mazzo non è vuoto, anima la pescata a catena
+    	            if (ciSonoCarteDaPescare) {
+    	                this.view.getPannelloGioco().animaPescata(idVincitore, proseguiTurno);
+    	            } else {
+    	                proseguiTurno.run();
+    	            }
+    	        });
+    	    });
+    	    timerPulizia.setRepeats(false);
+    	    timerPulizia.start();
+    	}
         
      // CASO 2: La mano non è finita e tocca a un Bot
         else if (!this.model.isTurnoUmano() && !this.model.isFinita()) {
@@ -246,7 +250,8 @@ public class JBriscola {
 
                 // Animazione richiesta alla View
                 this.view.getPannelloGioco().animaGiocata(idBot, 0, cartaBot.toString(), slotTavolo, () -> {
-                    this.model.giocaCarta(botCorrente, cartaBot);
+                	if (this.model.getGiocatori().isEmpty()) return; 
+                	this.model.giocaCarta(botCorrente, cartaBot);
                     gestisciAvanzamentoTurno();
                 });
             });
@@ -254,29 +259,6 @@ public class JBriscola {
             timerBot.start();
         }
         
-        /**
-         * NO ANIMAZIONE
-        // CASO 2: La mano non è finita e tocca a un Bot
-        else if (!this.model.isTurnoUmano() && !this.model.isFinita()) {
-            // Pausa di 1 secondo prima che il bot giochi
-            timerBot = new Timer(1000, e -> {
-            	if (this.model.getGiocatori().isEmpty()) return;
-                GiocatoreIA botCorrente = (GiocatoreIA) this.model.getGiocatoreCorrente();
-                Carta cartaBot = botCorrente.selezionaCartaDaGiocare(); // Il bot sceglie la carta
-                
-                AudioManager.getInstance().play("/audio/placeCard.wav");
-                this.model.giocaCarta(botCorrente, cartaBot); // Gioca la carta (imposta CARTA_GIOCATA)
-                //AudioManager.getInstance().play("/audio/placeCard.wav");
-                
-                gestisciAvanzamentoTurno(); // Richiama se stesso per verificare il prossimo passo
-            });
-            timerBot.setRepeats(false);
-            timerBot.start();
-        }
-        */
-        
-        // CASO 3: Tocca all'Umano
-        // Non serve nessun Timer, il programma attende il click dell'utente sui bottoni delle proprie carte
     }
     
     
