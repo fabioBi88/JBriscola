@@ -393,11 +393,11 @@ public class PannelloGioco extends Pannello {
 	    if (idGiocatore == 0) { // Umano
 	        origine = bottoniCarteMano[indiceCartaInMano];
 	    } else if (idGiocatore == 1) { // Ovest
-	        origine = labelCarteOvest[0];
+	        origine = labelCarteOvest[indiceCartaInMano];
 	    } else if (idGiocatore == 2) { // Nord
-	        origine = labelCarteNord[0];
+	        origine = labelCarteNord[indiceCartaInMano];
 	    } else if (idGiocatore == 3) { // Est
-	        origine = labelCarteEst[0];
+	        origine = labelCarteEst[indiceCartaInMano];
 	    }
 
 	    JComponent destinazione = labelCarteTavolo[slotTavolo];
@@ -417,8 +417,11 @@ public class PannelloGioco extends Pannello {
 	    // 3. Calcola posizioni e crea l'icona
 	    Point puntoInizio = SwingUtilities.convertPoint(origine.getParent(), origine.getLocation(), glassPane);
 	    Point puntoFine = SwingUtilities.convertPoint(destinazione.getParent(), destinazione.getLocation(), glassPane);
+	    
+	 // Nasconde subito la carta dalla mano mentre parte quella volante
+	    origine.setVisible(false);
+	    
 	    ImageIcon iconaCarta = caricaIcona(nomeCarta, 70, 110);
-
 	    JLabel labelAnimata = new JLabel(iconaCarta);
 	    labelAnimata.setBounds(puntoInizio.x, puntoInizio.y, 70, 110);
 	    glassPane.add(labelAnimata);
@@ -600,6 +603,54 @@ public class PannelloGioco extends Pannello {
 	        }
 	    });
 	    timerAnimazione=timer;
+	    timer.start();
+	}
+	
+	public void animaDistribuzione(Runnable alTermine) {
+	    // Nasconde temporaneamente le 12 carte e la briscola (il mazzo resta visibile)
+	    labelBriscola.setVisible(false);
+	    labelStatoGioco.setForeground(new Color(0, 0, 0, 0)); // trasparente per mantenere lo spazio nel layout
+	    
+	    for (int i = 0; i < 3; i++) {
+	        bottoniCarteMano[i].setVisible(false);
+	        bottoniCarteMano[i].setEnabled(false);
+	        labelCarteOvest[i].setVisible(false);
+	        labelCarteNord[i].setVisible(false);
+	        labelCarteEst[i].setVisible(false);
+	    }
+
+	    Timer timer = new Timer(110, null);
+	    timer.addActionListener(new ActionListener() {
+	        private int passo = 0;
+
+	        @Override
+	        public void actionPerformed(ActionEvent e) {
+	            AudioManager.getInstance().play("/audio/placeCard.wav");
+
+	            if (passo < 12) {
+	                // Passi 0..11: distribuisce le 12 carte a giro
+	                int giocatore = passo % 4; // 0=Sud, 1=Ovest, 2=Nord, 3=Est
+	                int carta = passo / 4;     // 0, 1, 2
+
+	                if (giocatore == 0) bottoniCarteMano[carta].setVisible(true);
+	                else if (giocatore == 1) labelCarteOvest[carta].setVisible(true);
+	                else if (giocatore == 2) labelCarteNord[carta].setVisible(true);
+	                else labelCarteEst[carta].setVisible(true);
+	                passo++;
+	            } else {
+	                // Passo 12: scopre la briscola sotto il mazzo e avvia il turno
+	                labelBriscola.setVisible(true);
+	                labelStatoGioco.setForeground(Color.WHITE);
+	                
+	                ((Timer) e.getSource()).stop();
+	                timerAnimazione = null;
+	                for (JButton b : bottoniCarteMano) b.setEnabled(true);
+	                if (alTermine != null) alTermine.run();
+	            }
+	        }
+	    });
+
+	    timerAnimazione = timer;
 	    timer.start();
 	}
 		

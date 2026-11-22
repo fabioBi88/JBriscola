@@ -45,7 +45,7 @@ public class JBriscola {
         	this.model.inizializzaPartita();
         	view.mostraSchermata(Pannello.TipoPannello.GIOCO.name());
         	
-        	gestisciAvanzamentoTurno();
+        	view.getPannelloGioco().animaDistribuzione(() -> gestisciAvanzamentoTurno());
         	
         });
         
@@ -244,12 +244,13 @@ public class JBriscola {
                 Carta cartaBot = botCorrente.selezionaCartaDaGiocare(model); // modifica-----------------
                 
                 int idBot = this.model.getGiocatori().indexOf(botCorrente); // 1 = Ovest, 2 = Nord, 3 = Est
+                int indiceCartaBot = botCorrente.getMano().indexOf(cartaBot); // <--- indice reale (0, 1 o 2)
                 int slotTavolo = this.model.getTavolo().size();
 
                 AudioManager.getInstance().play("/audio/placeCard.wav");
 
                 // Animazione richiesta alla View
-                this.view.getPannelloGioco().animaGiocata(idBot, 0, cartaBot.toString(), slotTavolo, () -> {
+                this.view.getPannelloGioco().animaGiocata(idBot, indiceCartaBot, cartaBot.toString(), slotTavolo, () -> {
                 	if (this.model.getGiocatori().isEmpty()) return; 
                 	this.model.giocaCarta(botCorrente, cartaBot);
                     gestisciAvanzamentoTurno();
