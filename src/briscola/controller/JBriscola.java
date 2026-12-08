@@ -2,6 +2,8 @@ package briscola.controller;
 
 
 import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -13,6 +15,13 @@ import briscola.view.FinestraGiocoJBriscola;
 import briscola.view.Pannello;
 import briscola.view.PannelloProfilo;
 
+/**
+ * Controller principale del gioco JBriscola secondo il pattern MVC.
+ * <p>
+ * Collega il modello {@link Partita} alle viste di {@link FinestraGiocoJBriscola},
+ * gestisce gli eventi dell'utente, coordina i turni dei giocatori e sincronizza
+ * animazioni, suoni e aggiornamenti del modello.
+ */
 @SuppressWarnings("deprecation")
 public class JBriscola {
 
@@ -22,30 +31,49 @@ public class JBriscola {
     private Timer timerPulizia;
     private Timer timerBot;
 
+    /**
+     * Costruisce il controller, registra le viste come osservatori della partita,
+     * carica il profilo iniziale e collega tutti i listener dell'interfaccia.
+     *
+     * @param model modello di stato della partita
+     * @param view  finestra principale contenente le schermate di gioco
+     */
     public JBriscola(Partita model, FinestraGiocoJBriscola view) {
         this.model = model;
         this.view = view;
         
-     // Registrazione Observer
+        // Registra i pannelli come osservatori della partita
         this.model.addObserver(view.getPannelloGioco());
         this.model.addObserver(view.getPannelloMenu());
         this.model.addObserver(view.getPannelloProfilo());
         
-     // CARICAMENTO INIZIALE PROFILO
+        // caricamento iniziale del Profilo
         caricaOInizializzaProfilo();
 
-     // --- 1. AZIONI MENU ---
+        // --- 1. AZIONI MENU ---
         view.getPannelloMenu().getGioca().addActionListener(e->{
         	
         	if(this.model.getGiocatori().isEmpty()) {
         		String nick= this.model.getProfilo().getNickname();
-        		this.model.preparaPartitaASquadre(new GiocatoreUmano(nick)); // Attenzione da completare!!!
+        		this.model.preparaPartitaASquadre(new GiocatoreUmano(nick)); 
         	}
         	
         	this.model.inizializzaPartita();
         	view.mostraSchermata(Pannello.TipoPannello.GIOCO.name());
         	
-        	view.getPannelloGioco().animaDistribuzione(() -> gestisciAvanzamentoTurno());
+        	view.getPannelloGioco().animaDistribuzione(() -> {
+        	    // Guardia nel caso l'utente sia tornato al menu durante la distribuzione
+        	    if (model.getGiocatori().isEmpty()) return;
+
+        	    JOptionPane.showMessageDialog(
+        	        view,
+        	        "Distribuzione completata! Gioca la prima carta.",
+        	        "Inizio Partita",
+        	        JOptionPane.INFORMATION_MESSAGE
+        	    );
+
+        	    gestisciAvanzamentoTurno();
+        	});
         	
         });
         
@@ -60,10 +88,14 @@ public class JBriscola {
         });
         
         
-     // --- 2. AZIONI PANNELLO PROFILO ---
+        // --- 2. AZIONI PANNELLO PROFILO ---
         PannelloProfilo pannelloProfilo = view.getPannelloProfilo();
+        
+        // Scorri avatar
+        pannelloProfilo.getBtnAvatarPrec().addActionListener(e -> pannelloProfilo.cambiaAvatar(-1));
+        pannelloProfilo.getBtnAvatarSucc().addActionListener(e -> pannelloProfilo.cambiaAvatar(1));
 
-        // SALVA MODIFICHE
+        // Salva modifiche
         pannelloProfilo.getBtnSalva().addActionListener(e -> {
             String nuovoNick = pannelloProfilo.getNicknameInserito();
             if (nuovoNick.isEmpty()) {
@@ -78,13 +110,13 @@ public class JBriscola {
             GestoreProfilo.salva(p);
             this.model.setProfilo(p); // Notifica la View per sicurezza
             
-         // BLOCCHIAMO I CAMPI DOPO IL SALVATAGGIO
+            // blocco dei campi dopo il salvataggio
             pannelloProfilo.impostaCampiModificabili(false);
 
             JOptionPane.showMessageDialog(view, "Profilo aggiornato!");
         });
         
-        // RESETTA PROFILO
+        // Resetta profilo
         pannelloProfilo.getBtnReset().addActionListener(e -> {
             int conferma = JOptionPane.showConfirmDialog(
                 view, 
@@ -99,14 +131,14 @@ public class JBriscola {
                 this.model.setProfilo(nuovoProfilo);
                 GestoreProfilo.salva(nuovoProfilo);
                 
-             // SBLOCCHIAMO I CAMPI PER PERMETTERE L'INSERIMENTO DI NUOVI DATI
+                // Sblocco dei campi per permettere l'inserimento
                 pannelloProfilo.impostaCampiModificabili(true);
                 
                 JOptionPane.showMessageDialog(view, "Profilo resettato con successo!");
             }
         });
 
-        // TORNA AL MENU
+        // Torna al menu
         pannelloProfilo.getBtnTornaMenu().addActionListener(e -> {
             view.mostraSchermata(Pannello.TipoPannello.MENU.name());
         });
@@ -124,9 +156,9 @@ public class JBriscola {
         	        JOptionPane.WARNING_MESSAGE
         			);
         	// Se si pricedi al reset e torna al menu
-        	if(scelta==JOptionPane.YES_NO_OPTION) {
-        		
-        		// Ferma eventuali timer e animazioni in corso!
+        	if(scelta==JOptionPane.YES_OPTION) {
+       
+        		// Ferma eventuali timer e animazioni in corso
         		    this.view.getPannelloGioco().fermaAnimazioni();
                 if (timerPulizia != null && timerPulizia.isRunning()) timerPulizia.stop();
                 if (timerBot != null && timerBot.isRunning()) timerBot.stop();
@@ -138,7 +170,7 @@ public class JBriscola {
         });
         
         
-     // --- 3. AZIONI BOTTONI CARTE (SUD) ---
+        // --- 3. AZIONI BOTTONI CARTE (SUD) ---
         for (int i = 0; i < 3; i++) {
             final int indiceCarta = i;
             addCartaClickListener(indiceCarta, e -> {
@@ -157,7 +189,7 @@ public class JBriscola {
 
                 AudioManager.getInstance().play("/audio/placeCard.wav");
 
-                // Il controller chiede alla View solo di ANIMARE la giocata
+                // Anima prima la giocata, poi aggiorna il model a fine movimento
                 this.view.getPannelloGioco().animaGiocata(0, indiceCarta, cartaGiocata.toString(), slotTavolo, () -> {
                     // Callback: aggiorna il Model solo quando l'animazione è finita
                     if (this.model.getGiocatori().isEmpty()) return;
@@ -165,10 +197,26 @@ public class JBriscola {
                     gestisciAvanzamentoTurno();
                 });
             });
+            
+            // Effetto speciale al passaggio del mouse sulla carta
+            this.view.getPannelloGioco().getBottoniCarteMano()[indiceCarta].addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    view.getPannelloGioco().evidenziaCarta(indiceCarta, true);
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    view.getPannelloGioco().evidenziaCarta(indiceCarta, false);
+                }
+            });
         }
         
     }
     
+    /**
+     * Carica il profilo salvato su disco oppure ne crea uno predefinito al primo avvio.
+     */
     private void caricaOInizializzaProfilo() {
         Profilo p = GestoreProfilo.carica();
         if (p == null) {
@@ -178,6 +226,12 @@ public class JBriscola {
         this.model.setProfilo(p);
     }
     
+    /**
+     * Collega un {@link ActionListener} al bottone della carta in mano indicato.
+     * 
+     * @param indiceCarta indice della carta in mano (0..2)
+     * @param listener listener da associare al click
+     */
     public void addCartaClickListener(int indiceCarta, ActionListener listener) { 
         if (indiceCarta >= 0 && indiceCarta < this.view.getPannelloGioco().getBottoniCarteMano().length) {
             // Attacca il listener al bottone interno corrispondente (0, 1 o 2)
@@ -185,6 +239,10 @@ public class JBriscola {
         }
     }
     
+    /**
+     * Avanza il flusso della partita gestendo la raccolta a fine mano (4 carte sul tavolo),
+     * l'eventuale pescata, il turno dei bot e la chiusura della partita.
+     */
     public void gestisciAvanzamentoTurno() {
     	// CASO 1: Tutte e 4 le carte sono sul tavolo (Mano completata)
     	if (this.model.getTavolo().size() == 4) {
@@ -235,13 +293,13 @@ public class JBriscola {
     	    timerPulizia.start();
     	}
         
-     // CASO 2: La mano non è finita e tocca a un Bot
+        // CASO 2: La mano non è finita e tocca a un Bot
         else if (!this.model.isTurnoUmano() && !this.model.isFinita()) {
             timerBot = new Timer(800, e -> {
                 if (this.model.getGiocatori().isEmpty()) return;
 
                 GiocatoreIA botCorrente = (GiocatoreIA) this.model.getGiocatoreCorrente();
-                Carta cartaBot = botCorrente.selezionaCartaDaGiocare(model); // modifica-----------------
+                Carta cartaBot = botCorrente.selezionaCartaDaGiocare(model); 
                 
                 int idBot = this.model.getGiocatori().indexOf(botCorrente); // 1 = Ovest, 2 = Nord, 3 = Est
                 int indiceCartaBot = botCorrente.getMano().indexOf(cartaBot); // <--- indice reale (0, 1 o 2)
@@ -262,7 +320,12 @@ public class JBriscola {
         
     }
     
-    
+    /**
+     * Punto di ingresso dell'applicazione: inizializza model, view e controller
+     * sull'Event Dispatch Thread di Swing.
+     *
+     * @param args argomenti da riga di comando (non utilizzati)
+     */
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             // 1. Instanziamo il Model

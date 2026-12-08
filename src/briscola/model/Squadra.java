@@ -10,8 +10,6 @@ import java.util.List;
 public class Squadra {
 	
 	private String nome;
-	private Giocatore giocatoreUno;
-	private Giocatore giocatoreDue;
 	private List<Giocatore> giocatori;
 	
 	/**
@@ -21,18 +19,16 @@ public class Squadra {
 	 * @param giocatoreUno il primo {@link Giocatore} della squadra
 	 * @param giocatoreDue il secondo {@link Giocatore} della squadra
 	 */
-	public Squadra(String nome, Giocatore giocatoreUno, Giocatore giocatoreDue) {
+	public Squadra(String nome, Giocatore uno, Giocatore due) {
 		
 		this.nome=nome;
-		this.giocatoreUno= giocatoreUno;
-		this.giocatoreDue= giocatoreDue;
-		this.giocatori= new ArrayList<>(List.of(giocatoreUno, giocatoreDue));
+		this.giocatori= new ArrayList<>(List.of(uno, due));
 	}
 	
 	@Override
 	public String toString() {
 		
-		return nome+ " - "+ giocatoreUno + " - "+giocatoreDue; 
+		return nome+ " - "+ giocatori.get(0)+ " - "+giocatori.get(1); 
 	}
 	
 	/**
@@ -43,7 +39,7 @@ public class Squadra {
 	 */
 	public int getPuntggioSquadra() {
 		
-		return giocatoreUno.calcolaPunteggio()+giocatoreDue.calcolaPunteggio();
+		return giocatori.stream().mapToInt(Giocatore::calcolaPunteggio).sum();
 		
 	}
 	
@@ -54,7 +50,7 @@ public class Squadra {
 	 */
 	public boolean contieneGiocatore(Giocatore g) {
 		
-		return g.equals(giocatoreUno) || g.equals(giocatoreDue);
+		return giocatori.contains(g);
 	}
 	
 	/**

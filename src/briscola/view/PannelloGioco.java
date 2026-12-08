@@ -12,6 +12,14 @@ import java.util.Observer;
 import javax.swing.*;
 import javax.swing.border.Border;
 
+/**
+ * Pannello principale della schermata di gioco per la partita a Briscola.
+ * <p>
+ * Estende {@link Pannello} (e quindi {@link JPanel} e {@link Observer}) per mostrare
+ * le carte dei giocatori, il mazzo, la briscola, le carte sul tavolo e i mazzetti
+ * delle prese, aggiornandosi in base allo stato della {@link Partita} e gestendo
+ * le animazioni grafiche tramite {@link GestoreAnimazioni}.
+ */
 public class PannelloGioco extends Pannello {
 
 	// Bottoni per le carte dell'umano (Sud)
@@ -33,47 +41,68 @@ public class PannelloGioco extends Pannello {
     private String messaggioVittoria;
     
     private boolean nascondiTerzaCarta;
-    private Timer timerAnimazione;
     
-
     // Immagine standard per il retro delle carte giocate coperte
-    private final ImageIcon iconaRetro = caricaIcona("retro", 70, 110);
-    private final ImageIcon iconaRetroRuotata= caricaIcona("retro_ruotata", 110,70);
+    private final ImageIcon iconaRetro;
+    private final ImageIcon iconaRetroRuotata;
+    
+    private final GestoreAnimazioni gestoreAnimazioni;
+    private final Border bordoNormale;
+    private final Border bordoSpeciale;
 
+    /**
+     * Costruisce il pannello di gioco, carica le icone del dorso delle carte
+     * inizializza la grafica e collega il gestore delle animazioni.
+     */
     public PannelloGioco() {
        
-        setLayout(new BorderLayout());
-        
+    	setLayout(new BorderLayout());
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        
+
+        // 1. Prima carica le risorse grafiche condivise
+        this.iconaRetro = caricaIcona("retro", 70, 110);
+        this.iconaRetroRuotata = caricaIcona("retro_ruotata", 110, 70);
+        this.bordoNormale= BorderFactory.createEmptyBorder(3, 3, 3, 3);
+        this.bordoSpeciale= BorderFactory.createLineBorder(new Color(255, 215, 0), 3);
+
+        // 2. Costruisce tutti i pannelli e le JLabel (che usano iconaRetro)
         inizializzaInterfaccia();
+
+        // 3. Solo a pannello completamente costruito passa 'this' al gestore animazioni
+        this.gestoreAnimazioni = new GestoreAnimazioni(this);
         
     }
 
+    /**
+     * Crea e dispone tutti i pannelli e i componenti grafici del tavolo da gioco.
+     */
     private void inizializzaInterfaccia() {
         // --- NORD CONTENITORE ---
         JPanel areaNord = creaPannelloTrasparente(new GridLayout(2, 1));
         this.add(areaNord, BorderLayout.NORTH);
         
-        // Menu Nord
+        // Riga 1: Menu Nord
         JPanel panelMenuNord = creaPannelloTrasparente(new FlowLayout(FlowLayout.RIGHT));
         tornaAlMenu = creaBottoneStilizzato("MENU");
         panelMenuNord.add(tornaAlMenu);
         areaNord.add(panelMenuNord);
         
-        // Nord: Compagno (Carte coperte)
-        JPanel panelNord = creaPannelloTrasparente(new FlowLayout());
-        panelNord.setPreferredSize(new Dimension(0, 120)); // Altezza fissa per il Nord
+         // Riga 2: Contenitore centrato + griglia fissa a 3 slot per il compagno
+        JPanel panelNord = creaPannelloTrasparente(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        panelNord.setPreferredSize(new Dimension(0, 120)); // Riserva l'altezza della riga
+
+        JPanel panelCarteNord = creaPannelloTrasparente(new GridLayout(1, 3, 5, 0));
         labelCarteNord = new JLabel[3];
         for (int i = 0; i < 3; i++) {
             labelCarteNord[i] = new JLabel(iconaRetro);
-            panelNord.add(labelCarteNord[i]);
+            panelCarteNord.add(labelCarteNord[i]);
         }
+        panelNord.add(panelCarteNord);
         areaNord.add(panelNord);
 
         // --- OVEST : Avversari (Carte coperte) ---
         JPanel panelOvest = creaPannelloTrasparente(new BorderLayout());
-        panelOvest.setPreferredSize(new Dimension(120, 0)); // Larghezza fissa per gli avversari Ovest ed Est (80px per contenere le carte da 70px)
+        panelOvest.setPreferredSize(new Dimension(120, 0)); // Riserva larghezza a sinistra per le carte ruotate (larghe 110 px)
         JPanel panelCarteOvest = creaPannelloTrasparente(new GridLayout(3,1,0,5));
         labelCarteOvest = new JLabel[3];
     
@@ -85,12 +114,10 @@ public class PannelloGioco extends Pannello {
         this.add(panelOvest, BorderLayout.WEST);
         
         
-     // --- EST: Avversario 2 + Mazzetto Prese Avversari ---
+        // --- EST: Avversario 2 + Mazzetto Prese Avversari ---
         JPanel panelEst = creaPannelloTrasparente(new BorderLayout());
         panelEst.setPreferredSize(new Dimension(120, 0));
 
-        // Contenitore centrale per le carte Ovest/Est che centra il GridLayout
-        JPanel panelCarteEstWrapper = creaPannelloTrasparente(new GridBagLayout());
         JPanel panelCarteEst = creaPannelloTrasparente(new GridLayout(3, 1, 0, 5)); // 5px di gap verticale
 
         labelCarteEst = new JLabel[3];
@@ -98,9 +125,8 @@ public class PannelloGioco extends Pannello {
             labelCarteEst[i] = new JLabel(iconaRetroRuotata);
             panelCarteEst.add(labelCarteEst[i]);
         }
-        panelCarteEstWrapper.add(panelCarteEst);
 
-        panelEst.add(panelCarteEstWrapper, BorderLayout.NORTH);
+        panelEst.add(panelCarteEst, BorderLayout.NORTH);
 
         // Mazzetto Prese Avversari in basso
         labelPreseAvversari = this.creaLabelMazzettoPrese();
@@ -108,7 +134,31 @@ public class PannelloGioco extends Pannello {
 
         this.add(panelEst, BorderLayout.EAST);
         
-
+        // --- SUD: Carte Giocatore Umano ---
+        JPanel panelSud = creaPannelloTrasparente(new FlowLayout(FlowLayout.CENTER, 20, 0)); // 20 è lo stacco da labelPreseNoi
+        panelSud.setPreferredSize(new Dimension(0, 130)); // Altezza fissa per il Sud
+        
+        // Contenitore per le 3 carte in mano
+        JPanel panelManoUmano = creaPannelloTrasparente(new GridLayout(1, 3, 5, 0));
+        bottoniCarteMano = new JButton[3];
+        for (int i = 0; i < 3; i++) {
+            bottoniCarteMano[i] = new JButton();
+            bottoniCarteMano[i].setPreferredSize(new Dimension(80, 120));
+            bottoniCarteMano[i].setOpaque(false);
+            bottoniCarteMano[i].setContentAreaFilled(false);
+            bottoniCarteMano[i].setBorderPainted(true);
+            bottoniCarteMano[i].setBorder(bordoNormale);
+            bottoniCarteMano[i].setFocusPainted(false);
+            panelManoUmano.add(bottoniCarteMano[i]);
+        }
+        panelSud.add(panelManoUmano);
+        
+        // Mazzetto Prese "Noi" (posizionato a fianco delle tue carte)
+        labelPreseNoi = creaLabelMazzettoPrese();
+        panelSud.add(labelPreseNoi);
+  
+        this.add(panelSud, BorderLayout.SOUTH);
+        
 
         // --- CENTRO: Tavolo ---
         JPanel panelCentro = creaPannelloTrasparente(new BorderLayout(20,0)); // 20px di stacco tra Briscola e carte giocate
@@ -153,31 +203,11 @@ public class PannelloGioco extends Pannello {
         panelCentro.add(panelTavoloCarte, BorderLayout.CENTER);
         this.add(panelCentro, BorderLayout.CENTER);
 
-        // --- SUD: Carte Giocatore Umano ---
-        JPanel panelSud = creaPannelloTrasparente(new FlowLayout(FlowLayout.CENTER, 20, 0));
-        panelSud.setPreferredSize(new Dimension(0, 130)); // Altezza fissa per il Sud
-        
-        // Contenitore per le 3 carte in mano
-        JPanel panelManoUmano = creaPannelloTrasparente(new FlowLayout());
-        bottoniCarteMano = new JButton[3];
-        for (int i = 0; i < 3; i++) {
-            bottoniCarteMano[i] = new JButton();
-            bottoniCarteMano[i].setPreferredSize(new Dimension(80, 120));
-            bottoniCarteMano[i].setOpaque(false);
-            bottoniCarteMano[i].setContentAreaFilled(false);
-            bottoniCarteMano[i].setBorderPainted(false);
-            bottoniCarteMano[i].setFocusPainted(false);
-            panelManoUmano.add(bottoniCarteMano[i]);
-        }
-        panelSud.add(panelManoUmano);
-        
-        // Mazzetto Prese "Noi" (posizionato a fianco delle tue carte)
-        labelPreseNoi = creaLabelMazzettoPrese();
-        panelSud.add(labelPreseNoi);
-  
-        this.add(panelSud, BorderLayout.SOUTH);
     }
     
+    /**
+     * Mostra una finestra di dialogo con l'esito finale della partita.
+     */
     public void mostraPopupFinePartita() {
     	
     	JOptionPane.showMessageDialog(
@@ -190,9 +220,9 @@ public class PannelloGioco extends Pannello {
     	
     }
 
-    // =========================================================================
-    // OBSERVER UPDATE: Riceve gli oggetti Carta dal Model e imposta le icone
-    // =========================================================================
+    /**
+     * Aggiorna la grafica del pannello quando cambia lo stato della {@link Partita} osservata.
+     */
     @Override
     public void update(Observable o, Object arg) {
         // Cast del primo parametro "o" a Partita
@@ -233,12 +263,15 @@ public class PannelloGioco extends Pannello {
             List<Carta> manoUmano = partita.getManoUmano();
             for (int i = 0; i < 3; i++) {
                 if (manoUmano != null && i < manoUmano.size() && manoUmano.get(i) != null) {
-                    bottoniCarteMano[i].setIcon(caricaIcona(manoUmano.get(i).toString(), 80, 120));
+                    bottoniCarteMano[i].setIcon(caricaIcona(manoUmano.get(i).toString(), 80, 120)); 
+                    // Nasconde la terza carta (indice 2) solo quando nascondiTerzaCarta è attivo (es. durante la pescata)
                     bottoniCarteMano[i].setVisible(!(nascondiTerzaCarta && i == 2));
                     bottoniCarteMano[i].setEnabled(partita.isTurnoUmano());
+                    if (!partita.isTurnoUmano()) evidenziaCarta(i, false);
                 } else {
                     bottoniCarteMano[i].setIcon(null);
                     bottoniCarteMano[i].setVisible(false);
+                    evidenziaCarta(i, false);
                 }
             }
 
@@ -249,7 +282,8 @@ public class PannelloGioco extends Pannello {
                 int carteEst   = partita.getGiocatori().get(3).getMano().size();
 
                 for (int i = 0; i < 3; i++) {
-                    boolean nascondiSlot = (nascondiTerzaCarta && i == 2);
+                	// Mostra la carta del bot solo se ha almeno (i + 1) carte in mano e lo slot non va nascosto
+                	boolean nascondiSlot = (nascondiTerzaCarta && i == 2);
                     labelCarteOvest[i].setVisible(i < carteOvest && !nascondiSlot);
                     labelCarteNord[i].setVisible(i < carteNord && !nascondiSlot);
                     labelCarteEst[i].setVisible(i < carteEst && !nascondiSlot);
@@ -273,17 +307,30 @@ public class PannelloGioco extends Pannello {
                 aggiornaMazzettoPrese(labelPreseAvversari, squadre.get(1));
             }
         }
-
+        
+        // Ricalcola il layout e ridisegna il pannello dopo aver aggiornato carte, punteggi e visibilità
         repaint();
         revalidate();
     }
 
+    /**
+     * Disabilita i bottoni delle carte in mano del giocatore umano.
+     */
     private void disabilitaTuttiIBottoni() {
-        for (JButton b : bottoniCarteMano) {
-            b.setEnabled(false);
+        for (int i = 0; i < bottoniCarteMano.length; i++) {
+            bottoniCarteMano[i].setEnabled(false);
+            evidenziaCarta(i, false);
         }
     }
-
+    
+    /**
+     * Carica un'immagine dalle risorse e la ridimensiona alle dimensioni indicate.
+     * 
+     * @param nome nome del file senza estensione dentro {@code /images/}
+     * @param larghezza larghezza desiderata in pixel
+     * @param altezza altezza desiderata in pixel
+     * @return l'icona ridimensionata oppure {@code null} se l'immagine non viene trovata
+     */
     private ImageIcon caricaIcona(String nome, int larghezza, int altezza) {
     	String path= "/images/"+nome+".png";
         java.net.URL imgURL = getClass().getResource(path);
@@ -298,13 +345,11 @@ public class PannelloGioco extends Pannello {
         }
     }
 
-    
-    private JPanel creaPannelloTrasparente(LayoutManager layout) {
-        JPanel panel = new JPanel(layout);
-        panel.setOpaque(false); 
-        return panel;
-    }
-    
+    /**
+     * Crea un'etichetta inizialmente nascosta per mostrare il mazzetto e i punti di una squadra.
+     * 
+     * @return l'etichetta configurata per il mazzetto delle prese
+     */
     private JLabel creaLabelMazzettoPrese() {
         JLabel label = new JLabel("Punti: 0", iconaRetro, SwingConstants.CENTER);
         label.setVerticalTextPosition(SwingConstants.BOTTOM);
@@ -315,7 +360,12 @@ public class PannelloGioco extends Pannello {
         return label;
     }
     
-
+    /**
+     * Aggiorna il testo dei punti e la visibilità del mazzetto delle prese di una squadra.
+     * 
+     * @param label etichetta del mazzetto da aggiornare
+     * @param squadra squadra di riferimento da cui leggere punti e prese
+     */
     private void aggiornaMazzettoPrese(JLabel label, Squadra squadra) {
         if (squadra != null && (squadra.getPuntggioSquadra() > 0 || squadra.haFattoPrese())) {
             label.setText("Punti: " + squadra.getPuntggioSquadra());
@@ -325,134 +375,37 @@ public class PannelloGioco extends Pannello {
         }
     }
 
-	public JButton getTornaAlMenu() {
+	/**
+	 * Restituisce il pulsante per tornare al menu principale.
+	 * 
+	 * @return il pulsante del menu
+	 */
+    public JButton getTornaAlMenu() {
 		return tornaAlMenu;
 	}
 	
-	
+	/**
+	 * Restituisce l'array dei bottoni delle carte in mano all'utente
+	 * @return
+	 */
 	public JButton[] getBottoniCarteMano() {
 		return bottoniCarteMano;
 	}
 	
+	/**
+	 * Imposta se nascondere temporaneamente il terzo slot carta durante una pescata.
+	 * 
+	 * @param nascondi {@code true} per nascondere la terza carta, {@code false} altrimenti
+	 */
 	public void setNascondiTerzaCarta(boolean nascondi) {
 	    this.nascondiTerzaCarta = nascondi;
 	}
 	
-	private JPanel preparaGlassPane(Runnable alTermine) {
-	    JRootPane rootPane = SwingUtilities.getRootPane(this);
-	    if (rootPane == null) {
-	        if (alTermine != null) alTermine.run();
-	        return null;
-	    }
-
-	    JPanel glassPane = (JPanel) rootPane.getGlassPane();
-	    glassPane.setLayout(null);
-	    glassPane.setOpaque(false);
-	    glassPane.setVisible(true);
-	    return glassPane;
-	}
-	
-	private void chiudiGlassPane(JPanel glassPane, Timer timer, Runnable alTermine) {
-	    if (timer != null) {
-	        timer.stop();
-	    }
-	    
-	    if (timer == timerAnimazione) {
-	        timerAnimazione = null;
-	    }
-	    
-	    if (glassPane != null) {
-	        glassPane.removeAll();
-	        glassPane.setVisible(false);
-	        glassPane.repaint();
-	    }
-	    if (alTermine != null) {
-	        alTermine.run();
-	    }
-	}
-
-	public void fermaAnimazioni() {
-		nascondiTerzaCarta = false;
-	    if (timerAnimazione != null) {
-	        timerAnimazione.stop();
-	        timerAnimazione = null;
-	    }
-	    JRootPane rootPane = SwingUtilities.getRootPane(this);
-	    if (rootPane != null) {
-	        JPanel glassPane = (JPanel) rootPane.getGlassPane();
-	        glassPane.removeAll();
-	        glassPane.setVisible(false);
-	        glassPane.repaint();
-	    }
-	}
-	
-	// ANIMAZIONE GLASSPANE 
-	public void animaGiocata(int idGiocatore, int indiceCartaInMano, String nomeCarta, int slotTavolo, Runnable alTermine) {
-	    // 1. Individua i componenti di partenza e arrivo in base alle informazioni di gioco
-	    JComponent origine = null;
-	    if (idGiocatore == 0) { // Umano
-	        origine = bottoniCarteMano[indiceCartaInMano];
-	    } else if (idGiocatore == 1) { // Ovest
-	        origine = labelCarteOvest[indiceCartaInMano];
-	    } else if (idGiocatore == 2) { // Nord
-	        origine = labelCarteNord[indiceCartaInMano];
-	    } else if (idGiocatore == 3) { // Est
-	        origine = labelCarteEst[indiceCartaInMano];
-	    }
-
-	    JComponent destinazione = labelCarteTavolo[slotTavolo];
-	    
-	    
-	    // controllo di sicurezza 1 per evitare NullPointer Exception
-	    if (origine == null || destinazione == null) {
-	        if (alTermine != null) alTermine.run();
-	        return;
-	    }
-
-	    // 2. Prepara il GlassPane
-	    JPanel glassPane = preparaGlassPane(alTermine);
-	    if (glassPane == null) return;
-	       
-	    
-	    // 3. Calcola posizioni e crea l'icona
-	    Point puntoInizio = SwingUtilities.convertPoint(origine.getParent(), origine.getLocation(), glassPane);
-	    Point puntoFine = SwingUtilities.convertPoint(destinazione.getParent(), destinazione.getLocation(), glassPane);
-	    
-	 // Nasconde subito la carta dalla mano mentre parte quella volante
-	    origine.setVisible(false);
-	    
-	    ImageIcon iconaCarta = caricaIcona(nomeCarta, 70, 110);
-	    JLabel labelAnimata = new JLabel(iconaCarta);
-	    labelAnimata.setBounds(puntoInizio.x, puntoInizio.y, 70, 110);
-	    glassPane.add(labelAnimata);
-
-	    // 4. Esegui l'animazione con il Timer
-	    int passiTotali = 12;
-	    Timer timer = new Timer(15, null);
-	    timer.addActionListener(new ActionListener() { // classe anonima
-	        private int passo = 0;
-
-	        @Override
-	        public void actionPerformed(ActionEvent e) {
-	            passo++;
-	            double progresso = (double) passo / passiTotali;
-
-	            int x = (int) (puntoInizio.x + progresso * (puntoFine.x - puntoInizio.x));
-	            int y = (int) (puntoInizio.y + progresso * (puntoFine.y - puntoInizio.y));
-
-	            labelAnimata.setLocation(x, y);
-	            glassPane.repaint();
-
-	            if (passo >= passiTotali) {
-	                chiudiGlassPane(glassPane, (Timer) e.getSource(), alTermine);
-	            }
-	        }
-	    });
-	    
-	    timerAnimazione=timer;
-	    timer.start();
-	}
-	
+	/**
+	 * Rende visibile la terza carta del giocatore indicato al termine della sua pescata.
+	 * 
+	 * @param idGiocatore indice del giocatore (0..3)
+	 */
 	private void scopriTerzaCartaGiocatore(int idGiocatore) {
 	    switch (idGiocatore) {
 	        case 0:
@@ -472,145 +425,198 @@ public class PannelloGioco extends Pannello {
 	    }
 	}
 	
-	public void animaPescata(int idVincitore, Runnable alTermine) {
-	   
-	    JComponent origine = labelMazzo.isVisible() ? labelMazzo : labelBriscola;
+	//
+	// GESTIONE ANIMAZIONI GRAFICHE
+	// 
+	
+	/**
+	 * Crea una {@link JLabel} temporanea posizionata sul {@code GlassPane}
+	 * per rappresentare una carta in movimento.
+	 */
+	private JLabel creaCartaVolante(ImageIcon icona, Point posizione, JPanel glassPane) {
+	    JLabel carta = new JLabel(icona);
+	    carta.setBounds(posizione.x, posizione.y, 70, 110);
+	    glassPane.add(carta);
+	    return carta;
+	}
 
-	    JComponent[] destinazioni = {
-	        bottoniCarteMano[1], // 0: Sud (Umano)
-	        labelCarteOvest[2],  // 1: Ovest
-	        labelCarteNord[1],   // 2: Nord
-	        labelCarteEst[2]     // 3: Est
-	    };
-
-	    JPanel glassPane = preparaGlassPane(alTermine);
-	    if (glassPane == null) return;
-	    	
-
-	    Point pInizio = SwingUtilities.convertPoint(origine.getParent(), origine.getLocation(), glassPane);
-	    JLabel cartaVolante = new JLabel(iconaRetro);
-	    cartaVolante.setBounds(pInizio.x, pInizio.y, 70, 110);
-	    glassPane.add(cartaVolante);
-
-	    int passiPerCarta = 25;
-	    Timer timer = new Timer(15, null);
-	    timer.addActionListener(new ActionListener() {
-	        private int passo = 0;
-
-	        @Override
-	        public void actionPerformed(ActionEvent e) {
-	            passo++;
-	            int cartaCorrente = (passo - 1) / passiPerCarta;     // Vale 0, 1, 2 o 3
-	            int subPasso = ((passo - 1) % passiPerCarta) + 1;    // Vale da 1 a passiPerCarta
-	            int idGiocatoreDest = (idVincitore + cartaCorrente) % 4;
-
-	            JComponent dest = destinazioni[idGiocatoreDest];
-	            Point pFine = SwingUtilities.convertPoint(dest.getParent(), dest.getLocation(), glassPane);
-
-	            // Per Sud (0) e Nord (2), compensa la centratura del FlowLayout puntando al 3° slot a destra
-	            if (idGiocatoreDest == 0 || idGiocatoreDest == 2) {
-	                pFine.x += dest.getWidth() / 2;
-	            }
-
-	            double progresso = (double) subPasso / passiPerCarta;
-	            int x = (int) (pInizio.x + progresso * (pFine.x - pInizio.x));
-	            int y = (int) (pInizio.y + progresso * (pFine.y - pInizio.y));
-
-	            cartaVolante.setLocation(x, y);
-	            glassPane.repaint();
-
-	            // Appena la singola carta arriva a destinazione, scopre la 3ª carta solo di quel giocatore
-	            if (subPasso == passiPerCarta) {
-	                scopriTerzaCartaGiocatore(idGiocatoreDest);
-	            }
-
-	            // Finite tutte e 4 le carte, pulisce e chiude l'animazione
-	            if (passo >= passiPerCarta * 4) {
-	                nascondiTerzaCarta = false;
-	                chiudiGlassPane(glassPane, (Timer) e.getSource(), alTermine);
-	            }
-	        }
-	    });
-	    timerAnimazione= timer;
-	    timer.start();
+	/**
+	 * Interrompe immediatamente eventuali animazioni attive e ripristina lo stato
+	 * di visibilità delle carte in mano.
+	 */
+	public void fermaAnimazioni() {
+	    nascondiTerzaCarta = false;
+	    gestoreAnimazioni.fermaTutto();
 	}
 	
+	/**
+	 * Evidenzia o ripristina graficamente una carta nella mano del giocatore umano,
+	 * applicando un bordo dorato e il cursore a manina quando il bottone è abilitato.
+	 * 
+	 * @param indice indice della carta in mano ({@code 0..2})
+	 * @param attiva {@code true} per attivare l'evidenziazione, {@code false} per ripristinare l'aspetto normale
+	 */
+	public void evidenziaCarta(int indice, boolean attiva) {
+	    if (indice < 0 || indice >= bottoniCarteMano.length) return;
+	    JButton btn = bottoniCarteMano[indice];
+	    if (attiva && btn.isEnabled()) {
+	        btn.setBorder(bordoSpeciale);
+	        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+	    } else {
+	        btn.setBorder(bordoNormale);
+	        btn.setCursor(Cursor.getDefaultCursor());
+	    }
+	}
 
-	public void animaManoVinta(int idVincitore, Runnable alTermine) {
-	    JPanel glassPane = preparaGlassPane(alTermine);
+	/**
+	 * Anima il lancio di una singola carta dalla mano di un giocatore (umano o IA)
+	 * verso lo slot assegnato al centro del tavolo.
+	 *
+	 * @param idGiocatore       indice del giocatore che effettua la giocata ({@code 0}=Sud, {@code 1}=Ovest, {@code 2}=Nord, {@code 3}=Est)
+	 * @param indiceCartaInMano posizione della carta nella mano del giocatore ({@code 0..2})
+	 * @param nomeCarta         identificativo grafico della carta (es. {@code "1_Bastoni"})
+	 * @param slotTavolo        indice dello slot di destinazione sul tavolo centrale ({@code 0..3})
+	 * @param alTermine         callback eseguita al termine del volo per aggiornare il Model
+	 */
+	public void animaGiocata(int idGiocatore, int indiceCartaInMano, String nomeCarta, int slotTavolo, Runnable alTermine) {
+	    JComponent origine = null;
+	    if (idGiocatore == 0) origine = bottoniCarteMano[indiceCartaInMano];
+	    else if (idGiocatore == 1) origine = labelCarteOvest[indiceCartaInMano];
+	    else if (idGiocatore == 2) origine = labelCarteNord[indiceCartaInMano];
+	    else if (idGiocatore == 3) origine = labelCarteEst[indiceCartaInMano];
+
+	    JComponent destinazione = labelCarteTavolo[slotTavolo];
+	    if (origine == null || destinazione == null) {
+	        if (alTermine != null) alTermine.run();
+	        return;
+	    }
+
+	    JPanel glassPane = gestoreAnimazioni.preparaGlassPane(alTermine);
 	    if (glassPane == null) return;
 
-	    // 1. Individua il mazzetto di destinazione (Noi = 0 o 2, Avversari = 1 o 3)
-	    JComponent destinazione = (idVincitore == 0 || idVincitore == 2) ? labelPreseNoi : labelPreseAvversari;
+	    // Converte le coordinate locali dei pannelli contenitori nel sistema di riferimento del GlassPane
+	    Point puntoInizio = gestoreAnimazioni.calcolaPosizione(origine, glassPane);
+	    Point puntoFine = gestoreAnimazioni.calcolaPosizione(destinazione, glassPane);
 
-	    // Se è la prima presa della squadra, rende temporaneamente visibile il mazzetto
-	    // per far calcolare al layout le coordinate reali ed evitare che voli a (0,0)
-	    boolean eraNascosta = !destinazione.isVisible();
-	    if (eraNascosta) {
-	        destinazione.setVisible(true);
-	        destinazione.getParent().validate(); 
-	        // Senza validate(), la riga subito dopo (destinazione.getLocation()) leggerebbe ancora le vecchie coordinate (0, 0) 
-	        //prima che Swing abbia avuto il tempo di calcolare quelle vere. Chiamando validate() forziamo quel calcolo in modo sincrono e immediato, ottenendo subito il punto di arrivo reale delle carte.
-	    }
-	    Point puntoFine = SwingUtilities.convertPoint(destinazione.getParent(), destinazione.getLocation(), glassPane);
-	    if (eraNascosta) {
-	        destinazione.setVisible(false);
-	    }
+	    // Nasconde subito la carta nella mano per evitare duplicazioni visive durante il tragitto
+	    origine.setVisible(false);
 
-	    // 2. Preleva le 4 carte dal tavolo e le sposta sul GlassPane
-	    Point[] puntiInizio = new Point[4];
-	    JLabel[] carteVolanti = new JLabel[4];
+	    // Crea la label temporanea della carta in volo sul GlassPane
+	    JLabel labelAnimata = creaCartaVolante(caricaIcona(nomeCarta, 70, 110), puntoInizio, glassPane);
 
-	    for (int i = 0; i < 4; i++) {
-	        puntiInizio[i] = SwingUtilities.convertPoint(
-	            labelCarteTavolo[i].getParent(),
-	            labelCarteTavolo[i].getLocation(),
-	            glassPane
-	        );
-	        // Centra l'immagine 70x110 rispetto alla cella del tavolo
-	        puntiInizio[i].x += (labelCarteTavolo[i].getWidth() - 70) / 2;
-	        puntiInizio[i].y += (labelCarteTavolo[i].getHeight() - 110) / 2;
-
-	        carteVolanti[i] = new JLabel(labelCarteTavolo[i].getIcon());
-	        carteVolanti[i].setBounds(puntiInizio[i].x, puntiInizio[i].y, 70, 110);
-	        glassPane.add(carteVolanti[i]);
-
-	        // Svuota subito lo slot sul tavolo
-	        labelCarteTavolo[i].setIcon(null);
-	    }
-
-	    // 3. Muove tutte e 4 le carte contemporaneamente verso il mazzetto
-	    int passiTotali = 18;
-	    Timer timer = new Timer(15, null);
-	    timer.addActionListener(new ActionListener() {
+	    // Interpola lo spostamento in 12 fotogrammi da 15 ms (~180 ms complessivi)
+	    int passiTotali = 12;
+	    gestoreAnimazioni.avviaTimer(15, new ActionListener() {
 	        private int passo = 0;
 
 	        @Override
 	        public void actionPerformed(ActionEvent e) {
 	            passo++;
-	            double progresso = (double) passo / passiTotali;
-
-	            for (int i = 0; i < 4; i++) {
-	                int x = (int) (puntiInizio[i].x + progresso * (puntoFine.x - puntiInizio[i].x));
-	                int y = (int) (puntiInizio[i].y + progresso * (puntoFine.y - puntiInizio[i].y));
-	                carteVolanti[i].setLocation(x, y);
-	            }
+	            gestoreAnimazioni.muovi(labelAnimata, puntoInizio, puntoFine, (double) passo / passiTotali);
 	            glassPane.repaint();
 
 	            if (passo >= passiTotali) {
-	                chiudiGlassPane(glassPane, (Timer) e.getSource(), alTermine);
+	                gestoreAnimazioni.chiudi(glassPane, alTermine);
 	            }
 	        }
 	    });
-	    timerAnimazione=timer;
-	    timer.start();
 	}
-	
-	public void animaDistribuzione(Runnable alTermine) {
-	    // Nasconde temporaneamente le 12 carte e la briscola (il mazzo resta visibile)
-	    labelBriscola.setVisible(false);
-	    labelStatoGioco.setForeground(new Color(0, 0, 0, 0)); // trasparente per mantenere lo spazio nel layout
+
+	/**
+	 * Anima la pescata sequenziale di 4 carte dal mazzo (o dalla briscola scoperta
+	 * all'ultima pescata) verso ciascun giocatore, rispettando l'ordine di presa
+	 * a partire dal vincitore della mano.
+	 *
+	 * @param idVincitore indice del giocatore che ha vinto l'ultima mano e pesca per primo ({@code 0..3})
+	 * @param alTermine   callback eseguita quando tutti e 4 i giocatori hanno ricevuto la nuova carta
+	 */
+	public void animaPescata(int idVincitore, Runnable alTermine) {
+	    JPanel glassPane = gestoreAnimazioni.preparaGlassPane(alTermine);
+	    if (glassPane == null) return;
+
+	    JComponent origine = labelMazzo.isVisible() ? labelMazzo : labelBriscola;
+	    Point pInizio = gestoreAnimazioni.calcolaPosizione(origine, glassPane);
+
+	    JLabel cartaVolante = creaCartaVolante(iconaRetro, pInizio, glassPane);
+
+	    // Numero di scatti del timer necessari affinché una singola carta completi il tragitto
+	    int passiPerCarta = 25;
 	    
+	    // Avvia un timer con intervallo di 15 ms (circa 375 ms per carta: 25 * 15 ms)
+	    gestoreAnimazioni.avviaTimer(15, new ActionListener() {
+	    	// Contatore globale dei fotogrammi dall'inizio dell'intera sequenza (4 carte = 100 passi)   
+	    	private int passo = 0;
+
+	        @Override
+	        public void actionPerformed(ActionEvent e) {
+	            passo++;
+	            // Indice della carta attualmente in volo (0..3): la divisione intera cambia valore ogni 25 passi
+	            int cartaCorrente = (passo - 1) / passiPerCarta;
+	            // Fotogramma relativo alla carta corrente (1..25): il modulo fa ripartire il conteggio a ogni carta
+	            int subPasso = ((passo - 1) % passiPerCarta) + 1;
+	            // Indice del giocatore destinatario (0..3), partendo dal vincitore della mano e ruotando sul tavolo
+	            int idDest = (idVincitore + cartaCorrente) % 4;
+
+	            // Individua lo slot di riferimento del giocatore destinatario
+	            JComponent dest = null;
+	            if (idDest == 0) dest = bottoniCarteMano[2];
+	            else if (idDest == 1) dest = labelCarteOvest[2];
+	            else if (idDest == 2) dest = labelCarteNord[2];
+	            else if (idDest == 3) dest = labelCarteEst[2];
+
+	            // 
+	            Point pFine = gestoreAnimazioni.calcolaPosizione(dest, glassPane);
+
+	            gestoreAnimazioni.muovi(cartaVolante, pInizio, pFine, (double) subPasso / passiPerCarta);
+	            glassPane.repaint();
+
+	            if (subPasso == passiPerCarta) {
+	                scopriTerzaCartaGiocatore(idDest);
+	            }
+
+	            if (passo >= passiPerCarta * 4) {
+	                gestoreAnimazioni.chiudi(glassPane, () -> {
+	                    nascondiTerzaCarta = false;
+	                    if (alTermine != null) alTermine.run();
+	                });
+	            }
+	        }
+	    });
+	}
+
+	/**
+	 * Anima la distribuzione iniziale delle 12 carte (3 per giocatore, distribuite una a giro)
+	 * all'avvio di una nuova partita, scoprendo al termine la carta di briscola e la relativa
+	 * indicazione testuale.
+	 *
+	 * @param alTermine callback eseguita al termine della distribuzione per avviare il primo turno
+	 */
+	public void animaDistribuzione(Runnable alTermine) {
+	    JPanel glassPane = gestoreAnimazioni.preparaGlassPane(alTermine);
+	    if (glassPane == null) return;
+
+	    // Forza il calcolo immediato dei layout affinché le coordinate dei 12 slot siano aggiornate
+	    SwingUtilities.getRootPane(this).validate();
+
+	    Point pInizio = gestoreAnimazioni.calcolaPosizione(labelMazzo, glassPane);
+
+	    // Matrice [giocatore][indiceCarta] per indirizzare facilmente i 12 slot
+	    JComponent[][] mani = {
+	        bottoniCarteMano,
+	        labelCarteOvest,
+	        labelCarteNord,
+	        labelCarteEst
+	    };
+
+	    // 1. Pre-calcola le 12 coordinate di arrivo in ordine di distribuzione (giro 1, giro 2, giro 3)
+	    Point[] puntiFine = new Point[12];
+	    for (int i = 0; i < 12; i++) {
+	    		puntiFine[i] = gestoreAnimazioni.calcolaPosizione(mani[i % 4][i / 4], glassPane);
+	    }
+
+	    // 2. Nasconde carte, briscola e scritta prima di avviare il lancio dal mazzo
+	    labelBriscola.setVisible(false);
+	    labelStatoGioco.setForeground(new Color(0, 0, 0, 0));
 	    for (int i = 0; i < 3; i++) {
 	        bottoniCarteMano[i].setVisible(false);
 	        bottoniCarteMano[i].setEnabled(false);
@@ -619,45 +625,111 @@ public class PannelloGioco extends Pannello {
 	        labelCarteEst[i].setVisible(false);
 	    }
 
-	    Timer timer = new Timer(110, null);
-	    timer.addActionListener(new ActionListener() {
+	    // 3. Lancia le 12 carte in sequenza rapida (8 fotogrammi da 15 ms per carta)
+	    JLabel cartaVolante = creaCartaVolante(iconaRetro, pInizio, glassPane);
+
+	    int passiPerCarta = 8;
+	    gestoreAnimazioni.avviaTimer(15, new ActionListener() {
 	        private int passo = 0;
 
 	        @Override
 	        public void actionPerformed(ActionEvent e) {
-	            AudioManager.getInstance().play("/audio/placeCard.wav");
+	            passo++;
+	            int cartaCorrente = (passo - 1) / passiPerCarta;
+	            int subPasso = ((passo - 1) % passiPerCarta) + 1;
 
-	            if (passo < 12) {
-	                // Passi 0..11: distribuisce le 12 carte a giro
-	                int giocatore = passo % 4; // 0=Sud, 1=Ovest, 2=Nord, 3=Est
-	                int carta = passo / 4;     // 0, 1, 2
+	            // Riproduce il suono di distribuzione all'inizio del volo di ogni carta (sul 1° degli 8 passi previsti per ciascuna)
+	            if (subPasso == 1) {
+	                AudioManager.getInstance().play("/audio/placeCard.wav");
+	            }
 
-	                if (giocatore == 0) bottoniCarteMano[carta].setVisible(true);
-	                else if (giocatore == 1) labelCarteOvest[carta].setVisible(true);
-	                else if (giocatore == 2) labelCarteNord[carta].setVisible(true);
-	                else labelCarteEst[carta].setVisible(true);
-	                passo++;
-	            } else {
-	                // Passo 12: scopre la briscola sotto il mazzo e avvia il turno
+	            gestoreAnimazioni.muovi(cartaVolante, pInizio, puntiFine[cartaCorrente], (double) subPasso / passiPerCarta);
+	            glassPane.repaint();
+
+	            // Appena la carta raggiunge lo slot, la rende visibile nella mano del giocatore
+	            if (subPasso == passiPerCarta) {
+	                mani[cartaCorrente % 4][cartaCorrente / 4].setVisible(true);
+	            }
+
+	            // Completata la 12a carta, scopre la briscola, riabilita i bottoni e avvia la partita
+	            if (passo >= passiPerCarta * 12) {
+	                AudioManager.getInstance().play("/audio/placeCard.wav");
 	                labelBriscola.setVisible(true);
 	                labelStatoGioco.setForeground(Color.WHITE);
-	                
-	                ((Timer) e.getSource()).stop();
-	                timerAnimazione = null;
-	                for (JButton b : bottoniCarteMano) b.setEnabled(true);
-	                if (alTermine != null) alTermine.run();
+	                for (JButton b : bottoniCarteMano) {
+	                    b.setEnabled(true);
+	                }
+	                gestoreAnimazioni.chiudi(glassPane, alTermine);
 	            }
 	        }
 	    });
-
-	    timerAnimazione = timer;
-	    timer.start();
+	    
 	}
-		
 
-	
-    
-    
+	/**
+	 * Anima la raccolta simultanea delle 4 carte presenti sul tavolo centrale,
+	 * facendole convergere in parallelo verso il mazzetto delle prese della squadra vincitrice.
+	 *
+	 * @param idVincitore indice del giocatore che ha vinto la mano ({@code 0} o {@code 2} per Noi, {@code 1} o {@code 3} per Avversari)
+	 * @param alTermine   callback eseguita a raccolta completata per aggiornare punteggi e mazzetti
+	 */
+	public void animaManoVinta(int idVincitore, Runnable alTermine) {
+	    JPanel glassPane = gestoreAnimazioni.preparaGlassPane(alTermine);
+	    if (glassPane == null) return;
+
+	    JComponent destinazione = (idVincitore == 0 || idVincitore == 2) ? labelPreseNoi : labelPreseAvversari;
+
+	    // Alla prima presa della squadra, il mazzetto delle prese è ancora invisibile e Swing
+	    // gli assegna coordinate (0, 0). Lo si rende temporaneamente visibile forzando validate()
+	    // sul contenitore per leggerne la posizione reale, quindi lo nascondiamo subito.
+	    boolean eraNascosta = !destinazione.isVisible();
+	    if (eraNascosta) {
+	        destinazione.setVisible(true);
+	        destinazione.getParent().validate();
+	    }
+	    Point puntoFine = gestoreAnimazioni.calcolaPosizione(destinazione, glassPane);
+	    if (eraNascosta) {
+	        destinazione.setVisible(false);
+	    }
+
+	    Point[] puntiInizio = new Point[4];
+	    JLabel[] carteVolanti = new JLabel[4];
+
+	    // Crea 4 JLabel indipendenti sul GlassPane corrispondenti alle 4 carte sul tavolo
+	    for (int i = 0; i < 4; i++) {
+	        puntiInizio[i] = gestoreAnimazioni.calcolaPosizione(labelCarteTavolo[i], glassPane);
+	        //Calcola quanto spazio vuoto c'è in orizzontale tra la larghezza della JLabel e la larghezza della carta (70 px), poi divide per 2 per spostare il punto di partenza al bordo sinistro dell'immagine centrata.
+	        //(la label ha dimensioni maggiori della carta 70x110 e l'icona è centrata)
+	        puntiInizio[i].x += (labelCarteTavolo[i].getWidth() - 70) / 2;
+	        //stesso discorso di cui sopra ma in verticale
+	        puntiInizio[i].y += (labelCarteTavolo[i].getHeight() - 110) / 2;
+
+	        carteVolanti[i] = creaCartaVolante((ImageIcon) labelCarteTavolo[i].getIcon(), puntiInizio[i], glassPane);
+	        labelCarteTavolo[i].setIcon(null);
+	    }
+
+	    // Muove tutte e 4 le carte simultaneamente in 18 fotogrammi da 15 ms (~270 ms)
+	    int passiTotali = 18;
+	    gestoreAnimazioni.avviaTimer(15, new ActionListener() {
+	        private int passo = 0;
+
+	        @Override
+	        public void actionPerformed(ActionEvent e) {
+	            passo++;
+	            double progresso = (double) passo / passiTotali;
+	            for (int i = 0; i < 4; i++) {
+	                gestoreAnimazioni.muovi(carteVolanti[i], puntiInizio[i], puntoFine, progresso);
+	            }
+	            glassPane.repaint();
+
+	            if (passo >= passiTotali) {
+	                gestoreAnimazioni.chiudi(glassPane, alTermine);
+	            }
+	        }
+	    });
+	}
+
 }
-
+	
+	
 

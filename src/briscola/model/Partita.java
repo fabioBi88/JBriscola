@@ -28,7 +28,7 @@ public class Partita extends Observable {
 	
 	private Squadra squadraVincente;
 	
-	private HashMap<Carta, Giocatore> giocate= new HashMap<>();
+	private HashMap<Carta, Giocatore> giocate;
 	
 	private Stato statoPartita;
 	
@@ -59,6 +59,7 @@ public class Partita extends Observable {
 		squadre=new ArrayList<>();
 		statoPartita= Stato.NON_INIZIATA;		
 		profilo= new Profilo("GiocatoreUmano");
+		giocate= new HashMap<>();
 	}
 	
 	/**
@@ -114,9 +115,7 @@ public class Partita extends Observable {
 	 * e impostando lo stato iniziale.
 	 */
 	public void inizializzaPartita() {
-		
-		mazzo = new Mazzo();
-	   
+
 		int distr= 3;
 		
 		while(distr>0) {

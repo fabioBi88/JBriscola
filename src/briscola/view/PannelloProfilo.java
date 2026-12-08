@@ -8,6 +8,12 @@ import javax.swing.*;
 import briscola.model.Partita;
 import briscola.model.Profilo;
 
+/**
+ * Pannello dedicato alla visualizzazione e gestione del profilo giocatore.
+ * <p>
+ * Permette di modificare nickname e avatar (quando il profilo è nuovo o resettato),
+ * consultare le statistiche delle partite e tornare al menu principale.
+ */
 @SuppressWarnings("deprecation")
 public class PannelloProfilo extends Pannello implements Observer {
 
@@ -25,17 +31,26 @@ public class PannelloProfilo extends Pannello implements Observer {
     private JButton btnReset;
     private JButton btnTornaMenu;
 
-    private final String[] avatarDisponibili = {
-        "/images/avatars/avatar1.png",
-        "/images/avatars/avatar2.png",
-        "/images/avatars/avatar3.png",
-        "/images/avatars/default.png",
+    private final String[] avatarDisponibili;
         
-    };
-    private int indiceAvatarCorrente = 0;
+    private int indiceAvatarCorrente;
 
+    /**
+     * Costruisce il pannello profilo con sfondo dedicato, sezione dati/avatar,
+     * sezione statistiche e pulsanti di azione.
+     */
     public PannelloProfilo() {
-    		super("/images/sfondoProfilo.png");
+    	super("/images/sfondoProfilo.png");
+    	
+    	// Inizializza l'elenco degli avatar e l'indice iniziale prima di creare la grafica
+        this.avatarDisponibili = new String[] {
+            "/images/avatars/avatar1.png",
+            "/images/avatars/avatar2.png",
+            "/images/avatars/avatar3.png",
+            "/images/avatars/default.png"
+        };
+        this.indiceAvatarCorrente = 0;
+        
         setLayout(new BorderLayout(15, 15));
         setBorder(BorderFactory.createEmptyBorder(20, 30, 20, 30));
 
@@ -60,10 +75,13 @@ public class PannelloProfilo extends Pannello implements Observer {
         pannelloSotto.add(btnTornaMenu);
         add(pannelloSotto, BorderLayout.SOUTH);
 
-        btnAvatarPrec.addActionListener(e -> cambiaAvatar(-1));
-        btnAvatarSucc.addActionListener(e -> cambiaAvatar(1));
     }
 
+    /**
+     * Crea la scheda per modificare nickname e selezionare l'avatar.
+     * 
+     * @return panel Dati Personali
+     */
     private JPanel creaSezioneModifica() {
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setBackground(Color.WHITE);
@@ -97,7 +115,7 @@ public class PannelloProfilo extends Pannello implements Observer {
         btnAvatarPrec.setFont(new Font("Arial", Font.BOLD, 16));
         btnAvatarSucc.setFont(new Font("Arial", Font.BOLD, 16));
         
-        lblAvatarPreview = new JLabel();
+        lblAvatarPreview = new JLabel("", SwingConstants.CENTER);
         lblAvatarPreview.setPreferredSize(new Dimension(85, 85));
         lblAvatarPreview.setBorder(BorderFactory.createLineBorder(new Color(160, 175, 190), 2));
 
@@ -111,7 +129,12 @@ public class PannelloProfilo extends Pannello implements Observer {
         aggiornaAnteprimaAvatar();
         return panel;
     }
-
+    
+    /**
+     * Crea la scheda con le statistiche di gioco del profilo.
+     * 
+     * @return panel Statistiche
+     */
     private JPanel creaSezioneStatistiche() {
         JPanel panel = new JPanel(new GridLayout(4, 2, 10, 18));
         panel.setBackground(Color.WHITE); // Sfondo scheda bianco pulito
@@ -157,8 +180,13 @@ public class PannelloProfilo extends Pannello implements Observer {
 
         return panel;
     }
-
-    private void cambiaAvatar(int direzione) {
+    
+    /**
+     * Scorre in modo circolare l'elenco degli avatar disponibili.
+     * 
+     * @param direzione intero (1 o -1) per scorrere gli avatar a destra o sinistra
+     */
+    public void cambiaAvatar(int direzione) {
         indiceAvatarCorrente += direzione;
         if (indiceAvatarCorrente < 0) {
             indiceAvatarCorrente = avatarDisponibili.length - 1;
@@ -168,6 +196,9 @@ public class PannelloProfilo extends Pannello implements Observer {
         aggiornaAnteprimaAvatar();
     }
 
+    /**
+     * Carica e ridimensiona l'immagine dell'avatar attualmente selezionato.
+     */
     private void aggiornaAnteprimaAvatar() {
         String path = avatarDisponibili[indiceAvatarCorrente];
         java.net.URL imgURL = getClass().getResource(path);
@@ -183,7 +214,10 @@ public class PannelloProfilo extends Pannello implements Observer {
             System.err.println("Immagine non trovata nel classpath: " + path);
         }
     }
-
+    
+    /**
+     * Aggiorna i dati del profilo quando viene notificato un cambiamento su {@link Partita}.
+     */
     @Override
     public void update(Observable o, Object arg) {
         if (o instanceof Partita) {
@@ -194,17 +228,26 @@ public class PannelloProfilo extends Pannello implements Observer {
         }
     }
     
- // Metodo per attivare/disattivare l'editing di nickname e avatar
+    /**
+     * Abilita o disabilita la modifica di nickname e avatar.
+     * 
+     * @param abilitati {@code true} per consentire la modifica, {@code false} per bloccarla
+     */
     public void impostaCampiModificabili(boolean abilitati) {
         txtNickname.setEnabled(abilitati);
         btnAvatarPrec.setEnabled(abilitati);
         btnAvatarSucc.setEnabled(abilitati);
     }
-
+    
+    /**
+     * Popola campi e statistiche a partire da un oggetto {@link Profilo}.
+     * 
+     * @param profilo profilo da visualizzare nel pannello
+     */
     public void caricaDatiProfilo(Profilo profilo) {
         if (profilo == null) return;
         
-     // 1. Carica i dati effettivi del Model
+        // 1. Carica i dati effettivi del Model
         txtNickname.setText(profilo.getNickname());
         lblPartiteVinte.setText(String.valueOf(profilo.getPartiteVinte()));
         lblPartitePerse.setText(String.valueOf(profilo.getPartitePerse()));
@@ -219,15 +262,61 @@ public class PannelloProfilo extends Pannello implements Observer {
         }
         aggiornaAnteprimaAvatar();
         
-     // 2. Se il profilo è già impostato/salvato, blocchiamo i campi
-        // I campi rimangono modificabili solo se il profilo è quello di default ("Giocatore") o dopo un reset
+        // 2. Consente la modifica solo se il profilo è ancora quello iniziale non giocato
         boolean eProfiloNuovo = profilo.getNickname().equalsIgnoreCase("Giocatore") && profilo.getPartiteGiocate() == 0;
         impostaCampiModificabili(eProfiloNuovo);
     }
 
+    /**
+     * Restituisce il nickname inserito dall'utente senza spazi esterni.
+     * 
+     * @return nickname inserito
+     */
     public String getNicknameInserito() { return txtNickname.getText().trim(); }
+   
+    /**
+     * Restituisce il percorso dell'avatar attualmente selezionato.
+     * 
+     * @return percorso risorsa dell'avatar
+     */
     public String getAvatarSelezionato() { return avatarDisponibili[indiceAvatarCorrente]; }
+    
+    /**
+     * Restituisce il pulsante di salvataggio del profilo.
+     * 
+     * @return pulsante Salva Modifiche
+     */
     public JButton getBtnSalva() { return btnSalva; }
+    
+    /**
+     * Restituisce il pulsante di reset del profilo.
+     * 
+     * @return pulsante Resetta Profilo
+     */
     public JButton getBtnReset() { return btnReset; }
+    
+    /**
+     * Restituisce il pulsante per tornare al menu principale.
+     * 
+     * @return pulsante Torna al Menu
+     */
     public JButton getBtnTornaMenu() { return btnTornaMenu; }
+
+	/**
+	 * Restituisce il pulsante per scorrere la lista avatar indietro
+	 * 
+	 * @return pulsante Avatar Precedente
+	 */
+    public JButton getBtnAvatarPrec() {
+		return btnAvatarPrec;
+	}
+    
+    /**
+     * Restituisce il pulsante per scorrere la lista avatar in avanti
+     * 
+     * @return pulsante Avatar Successivo
+     */
+	public JButton getBtnAvatarSucc() {
+		return btnAvatarSucc;
+	}
 }
