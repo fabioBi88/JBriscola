@@ -26,9 +26,12 @@ public class GiocatoreIA extends Giocatore {
 
 	/**
 	 * Restituisce una carta scelta casualmente dalla mano.
-	 * 
-	 * Nota: metodo utilizzato principalmente come fallback standard e inizialmente è stato usato come test
-	 * 
+	 * <p>
+	 * Viene usato nel CASO C per la giocata volutamente casuale, quando il bot
+	 * non può aggiudicarsi una mano con punti in palio.
+	 * Nelle prime fasi dello sviluppo è stato usato anche come strategia di test,
+	 * prima dell'introduzione delle regole dell'IA.
+	 *
 	 * @return la {@link Carta} selezionata casualmente
 	 */
 	public Carta selezionaCartaDaGiocare() {
@@ -107,11 +110,11 @@ public class GiocatoreIA extends Giocatore {
 				//Filtra non-briscole ed esclude Carichi (Asso e Tre)
 				.filter(carta->!isBriscola(carta, briscola) && carta.getPunti()<=4)
 				//Prende la carta non-briscola che vale meno punti (privilegia i lisci a 0pt)
-				.min(Comparator.comparing(Carta::getPunti))
+				.min(Comparator.comparing(Carta::getForza))
 				// Fallback: se hai solo briscole o solo carichi non-briscola o un mix di entrambi, gioca la carta che vale meno in assoluto
 				.orElseGet(()->mano.stream()
-						.min(Comparator.comparing(Carta::getPunti))
-						.orElseGet(this::selezionaCartaDaGiocare));
+						.min(Comparator.comparing(Carta::getForza))
+						.get()); // la mano non è mai vuota
 	}
 	
 	/**
@@ -180,8 +183,7 @@ public class GiocatoreIA extends Giocatore {
 	    						.orElseGet(this::selezionaCartaDaGiocare)); // orElseGet evita di eseguire calcoli inutili o chiamate a funzioni quando lo Stream ha già trovato la risposta valida al primo tentativo.
 	    	
 	    }
-	    // CASO D: Fallback predefinito (es. l'avversario vince con carta NORMALE o ci sono 0 punti)
-	    // scarta la carta non-briscola più bassa
+	    // CASO D: nessun punto in palio, scarta la non-briscola più debole
 	    return mano.stream()
 	            .filter(c -> !isBriscola(c, briscola))
 	            .min(Comparator.comparing(Carta::getForza))
