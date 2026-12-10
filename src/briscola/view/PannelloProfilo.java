@@ -263,7 +263,7 @@ public class PannelloProfilo extends Pannello implements Observer {
         aggiornaAnteprimaAvatar();
         
         // 2. Consente la modifica solo se il profilo è ancora quello iniziale non giocato
-        boolean eProfiloNuovo = profilo.getNickname().equalsIgnoreCase("Giocatore") && profilo.getPartiteGiocate() == 0;
+        boolean eProfiloNuovo = profilo.isProfiloNuovo();
         impostaCampiModificabili(eProfiloNuovo);
     }
 

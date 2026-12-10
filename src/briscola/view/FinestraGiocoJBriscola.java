@@ -16,7 +16,7 @@ import javax.swing.*;
  */
 public class FinestraGiocoJBriscola extends JFrame{
 	
-	private static final String titolo = "Gioco JBriscola"; 
+	private static final String TITOLO = "Gioco JBriscola"; 
 	private final List<Image> icone= new ArrayList<>();
 
 	private JPanel pannelloContenitore;
@@ -30,7 +30,7 @@ public class FinestraGiocoJBriscola extends JFrame{
 	 */
 	public FinestraGiocoJBriscola() {
 		
-		super(titolo);
+		super(TITOLO);
 		
 		pannelloMenu= new PannelloMenu();
 		pannelloProfilo= new PannelloProfilo();

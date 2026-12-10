@@ -127,7 +127,7 @@ public class JBriscola {
             );
 
             if (conferma == JOptionPane.YES_OPTION) {
-                Profilo nuovoProfilo = new Profilo("Giocatore");
+                Profilo nuovoProfilo = new Profilo();
                 this.model.setProfilo(nuovoProfilo);
                 GestoreProfilo.salva(nuovoProfilo);
                 
@@ -220,7 +220,7 @@ public class JBriscola {
     private void caricaOInizializzaProfilo() {
         Profilo p = GestoreProfilo.carica();
         if (p == null) {
-            p = new Profilo("Giocatore");
+            p = new Profilo();
             GestoreProfilo.salva(p);
         }
         this.model.setProfilo(p);

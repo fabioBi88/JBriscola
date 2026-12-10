@@ -39,7 +39,7 @@ public class PannelloMenu extends Pannello{
 		
 		add(titolo, gbc);
 		
-		// BOTTONE GIOCA
+		// BOTTONE PROFILO
 		gbc.gridy= 1;
 		gbc.weighty= 0;
 		gbc.anchor= GridBagConstraints.CENTER;
@@ -48,7 +48,7 @@ public class PannelloMenu extends Pannello{
 		add(profilo, gbc);
 		
 		
-		// BOTTONE PROFILO
+		// BOTTONE GIOCA
 		gbc.gridy= 2;
 		gbc.weighty= 1;
 		gbc.anchor= GridBagConstraints.NORTH;

@@ -11,7 +11,7 @@ import java.util.Random;
  */
 public class GiocatoreIA extends Giocatore {
 	
-	private Random random;
+	private final Random random;
 
 	/**
 	 * Costruisce un nuovo giocatore IA con il nickname specificato.
@@ -27,7 +27,7 @@ public class GiocatoreIA extends Giocatore {
 	/**
 	 * Restituisce una carta scelta casualmente dalla mano.
 	 * 
-	 * Nota: metodo utilizzato principalmente come fallback standard e inizialmente come test
+	 * Nota: metodo utilizzato principalmente come fallback standard e inizialmente è stato usato come test
 	 * 
 	 * @return la {@link Carta} selezionata casualmente
 	 */
@@ -133,13 +133,14 @@ public class GiocatoreIA extends Giocatore {
 	    // CASO A: Sta vincendo il compagno 
 	    if (isCartaDelCompagno(cartaDominante, partita)) {
 	        return mano.stream()
-	                // Aggiungi punti o un Carico ma non del seme di Briscola 
+	                // Aggiungi il carico più alto non di briscola (a parità di punti, la carta più debole)
 	                .filter(c -> !isBriscola(c, briscola))
-	                .max(Comparator.comparing(Carta::getPunti))
+	                .max(Comparator.comparing(Carta::getPunti)
+	                		.thenComparing(Carta::getForza, Comparator.reverseOrder()))
 	                // Aggiungi la briscola più bassa se in mano hai solo briscole
 	                .orElseGet(() -> mano.stream()
-	                        .min(Comparator.comparing(Carta::getPunti))
-	                        .orElseGet(this::selezionaCartaDaGiocare));
+	                        .min(Comparator.comparing(Carta::getForza))
+	                        .get()); // la mano non è mai vuota
 	    }
 	    
 	    // CASO B: Vince l'avversario con una BRISCOLA e ci sono punti in palio
@@ -151,17 +152,15 @@ public class GiocatoreIA extends Giocatore {
 	            // Deve essere UNA BRISCOLA con forza maggiore
 	            .filter(c -> isBriscola(c, briscola))
 	            .filter(c -> haForzaMaggiore(c, cartaDominante))
-	            .min(Comparator.comparing(Carta::getPunti)) // Briscola più piccola sufficiente a vincere
+	            .min(Comparator.comparing(Carta::getForza)) // Briscola più piccola sufficiente a vincere
 	            .orElseGet(() -> mano.stream()
 	                // Se non può vincere, scarta prima un liscio non-briscola
 	                .filter(c -> !isBriscola(c, briscola))
-	                .min(Comparator.comparing(Carta::getPunti))
+	                .min(Comparator.comparing(Carta::getForza))
 	                // Se ha SOLO briscole in mano, gioca la briscola più bassa
 	                .orElseGet(() -> mano.stream()
-	                    .min(Comparator.comparing(Carta::getPunti))
-	                    .orElseGet(this::selezionaCartaDaGiocare)
-	                )
-	            );
+	                    .min(Comparator.comparing(Carta::getForza))
+	                    .get())); // la mano non è mai vuota
 	    }
 	    
 	    // CASO C: Vince l'avversario con una carta NORMALE e ci sono punti in palio
@@ -172,12 +171,12 @@ public class GiocatoreIA extends Giocatore {
 	    		return mano.stream()
 	    				// 1. Prova prima a superare l'avversario sullo STESSO SEME con forza maggiore
 	    				.filter(c-> c.getSeme().equals(cartaDominante.getSeme()) && haForzaMaggiore(c, cartaDominante))
-	    				.min(Comparator.comparing(Carta::getPunti))
+	    				.min(Comparator.comparing(Carta::getForza))
 	    				// 2. Se non ha carte dello stesso seme e con forza maggiore per vincere la mano, taglia con la BRISCOLA più bassa
 	    				.orElseGet(()->mano.stream()
 	    						.filter(c-> isBriscola(c, briscola))
-	    						.min(Comparator.comparing(Carta::getPunti))
-	    						// 3. Fallback estremo se per qualsiasi motivo i filtri precedenti falliscono
+	    						.min(Comparator.comparing(Carta::getForza))
+	    						// 3. Non può prendere: scelta volutamente casuale, per rendere l'IA imperfetta (può anche sprecare un carico)
 	    						.orElseGet(this::selezionaCartaDaGiocare)); // orElseGet evita di eseguire calcoli inutili o chiamate a funzioni quando lo Stream ha già trovato la risposta valida al primo tentativo.
 	    	
 	    }
@@ -185,10 +184,10 @@ public class GiocatoreIA extends Giocatore {
 	    // scarta la carta non-briscola più bassa
 	    return mano.stream()
 	            .filter(c -> !isBriscola(c, briscola))
-	            .min(Comparator.comparing(Carta::getPunti))
+	            .min(Comparator.comparing(Carta::getForza))
 	            .orElseGet(() -> mano.stream()
-	                    .min(Comparator.comparing(Carta::getPunti))
-	                    .orElseGet(this::selezionaCartaDaGiocare));
+	                    .min(Comparator.comparing(Carta::getForza))
+	                    .get()); // la mano non è mai vuota
 	}
 	
 

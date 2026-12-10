@@ -11,6 +11,13 @@ import java.util.List;
 public class RegoleBriscola {
 	
 	/**
+	 * Costruttore privato: la classe espone solo metodi statici
+	 * e non deve essere istanziata.
+	 */
+	private RegoleBriscola() {
+	}
+	
+	/**
 	 * Determina la carta vincente tra quelle giocate sul tavolo nella mano corrente,
 	 * tenendo conto del seme di briscola e del seme dominante della mano.
 	 * 

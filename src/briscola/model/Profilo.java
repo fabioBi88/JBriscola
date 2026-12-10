@@ -11,6 +11,8 @@ public class Profilo implements Serializable {
 	
 	// Identificatore per la serializzazione
     private static final long serialVersionUID = 1L;
+    private static final String NICKNAME_DEFAULT = "Giocatore";
+    private static final String AVATAR_DEFAULT = "/images/avatars/default.png";
 	
 	private String nickname;
 	private int partiteVinte;
@@ -30,12 +32,11 @@ public class Profilo implements Serializable {
 	}
 	
 	/**
-	 * Costruisce un nuovo profilo utente con il nickname specificato
-	 * e l'immagine avatar predefinita.
-	 * @param nickname
+	 * Costruisce un profilo con nickname e avatar predefiniti.
 	 */
-	public Profilo(String nickname) {
-		this(nickname,"/images/avatars/default.png");
+	public Profilo() {
+		
+	    this(NICKNAME_DEFAULT, AVATAR_DEFAULT);
 	}
 	
 	/**
@@ -134,6 +135,15 @@ public class Profilo implements Serializable {
 	 */
 	public void setAvatarPath(String avatarPath) {
 		this.avatarPath = avatarPath;
+	}
+	
+	/**
+	 * Indica se il profilo è ancora quello iniziale (nickname predefinito e nessuna partita giocata).
+	 *
+	 * @return {@code true} se il profilo non è ancora stato personalizzato né usato
+	 */
+	public boolean isProfiloNuovo() {
+	    return nickname.equalsIgnoreCase(NICKNAME_DEFAULT) && getPartiteGiocate() == 0;
 	}
 	
 }

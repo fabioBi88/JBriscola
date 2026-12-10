@@ -58,7 +58,7 @@ public class Partita extends Observable {
 		tavolo= new ArrayList<>();
 		squadre=new ArrayList<>();
 		statoPartita= Stato.NON_INIZIATA;		
-		profilo= new Profilo("GiocatoreUmano");
+		profilo= new Profilo();
 		giocate= new HashMap<>();
 	}
 	
